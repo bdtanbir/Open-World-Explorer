@@ -70,7 +70,7 @@ export class Foley {
   }
 
   // Separate from the gait voice so walking cannot cut off an inspection.
-  interact(sound:'leaves'|'stone'|'discovery') {
+  interact(sound:'leaves'|'stone'|'discovery',paper=false) {
     const ctx=this.context
     if(!ctx || document.hidden)return
     const leaves=sound==='leaves'
@@ -81,6 +81,9 @@ export class Foley {
     for(let i=0;i<wave.length;i++){
       const t=i/ctx.sampleRate
       if(sound==='discovery'){
+        const rustle=Math.random()*2-1
+        low+=.25*(rustle-low)
+        wave[i]=(paper?.14:.068)*low*Math.sin(Math.min(1,t/.22)*Math.PI)*Math.exp(-6*t)
         for(let j=0;j<3;j++){
           const age=t-.105*j
           if(age<0)break

@@ -16,9 +16,10 @@ export function Explorer({ motion, character }: { motion: Motion, character: Ret
     const pitch = motion.swimming * (.65 + .47 * Math.min(1, motion.speed / 2))
     pose.current.rotation.x = -pitch
     pose.current.position.set(0, -.9 * Math.cos(pitch) - (.36 + .105 * Math.min(1,motion.speed/2)) * motion.swimming, .9 * Math.sin(pitch))
+    animator.applyGesture(model)
     if(import.meta.env.DEV){
       const {state,heading,face,audio}=animator
-      gl.domElement.dataset.actor=JSON.stringify({state,heading,blink:face.blink,smile:face.smile,
+      gl.domElement.dataset.actor=JSON.stringify({gesture:animator.gesture.phase,gripError:animator.gesture.error,state,heading,blink:face.blink,smile:face.smile,
         surface:audio.surface,cue:audio.cue,count:audio.count})
     }
   })

@@ -14,7 +14,7 @@ function Hud() {
     <>
       <header>
         <img width="42" height="42" src="/mark.svg" alt="" />
-        <div>Open World Explorer<small>{islandMode ? '09.3 / Juniper Isle' : rangeMode ? '01 / Physics range' : '02 / Movement course'}</small></div>
+        <div>Open World Explorer<small>{islandMode ? '09.4 / Juniper Isle' : rangeMode ? '01 / Physics range' : '02 / Movement course'}</small></div>
       </header>
       <div className="links">
         {!islandMode && <a href="/">Island</a>}

@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { useRapier, type RapierRigidBody } from '@react-three/rapier'
 import { Vector3, type Camera } from 'three'
 import type { Interaction, Targets } from './targets'
+import type { Gesture } from '../player/gesture'
 import type { Foley } from '../player/foley'
 
 interface Prompt {
@@ -13,7 +14,7 @@ export const usePrompt = create<Prompt>(()=>({target:null,message:''}))
 
 export const useDiscovery=create<{name:string,message:string}>(()=>({name:'',message:''}))
 
-export function useInteractions(targets?:Targets) {
+export function useInteractions(gesture:Gesture,targets?:Targets) {
   const {world}=useRapier()
   const state=useMemo(()=>({
     active:null as Interaction|null, request:null as Interaction|null,
@@ -23,6 +24,7 @@ export function useInteractions(targets?:Targets) {
   useEffect(()=>{
     if(!targets)return
     function reset(){
+      gesture.finish()
       state.active=state.request=null
       state.until=0
       usePrompt.setState({target:null,message:''})
@@ -49,14 +51,38 @@ export function useInteractions(targets?:Targets) {
       document.removeEventListener('visibilitychange',reset)
       reset()
     }
-  },[targets,state])
+  },[targets,state,gesture])
 
-  return (player:RapierRigidBody, position:Vector3, camera:Camera, eligible:boolean, audio:Foley)=>{
+  return (player:RapierRigidBody, position:Vector3, camera:Camera, eligible:boolean, audio:Foley, dt:number)=>{
     if(!targets)return
     const now=performance.now()
     const previous=state.active
     const request=state.request
     state.request=null
+    if(gesture.target){
+      const step=Math.min(.08,dt)
+      if(gesture.approach>0){
+        gesture.approach=Math.max(0,gesture.approach-step)
+        return
+      }
+      gesture.time+=step
+      if(!gesture.contacted && gesture.time>=gesture.contact){
+        const target=gesture.target
+        gesture.contacted=true
+        const result=target.activate()
+        audio.interact(result.sound,target.pickup?.book)
+        state.cooldown=now+550
+        if(target.pickup){
+          state.active=null
+          useDiscovery.setState({name:target.name,message:result.message})
+        }else{
+          state.until=now+3200
+          usePrompt.setState({target,message:result.message})
+        }
+      }
+      if(gesture.time>=gesture.end || (gesture.contacted && !gesture.pickup && !eligible))gesture.finish()
+      else if(gesture.locked)return
+    }
     // Check again on the action frame. Never transfer a press to a new target.
     if(request || !eligible || now>=state.nextScan){
       const next=eligible && !document.hidden ? targets.select(world,player,position,camera,state.active) : null
@@ -69,19 +95,10 @@ export function useInteractions(targets?:Targets) {
     }
     const target=state.active
     if(!target)return
-    if(request===target && now>=state.cooldown && !state.until){
-      state.cooldown=now+550
-      state.until=now+3200
-      const result=target.activate()
-      audio.interact(result.sound)
-      if(result.sound==='discovery'){
-        state.active=null
-        state.until=0
-        usePrompt.setState({target:null,message:''})
-        useDiscovery.setState({name:target.name,message:result.message})
-        return
-      }
-      usePrompt.setState({message:result.message})
+    if(request===target && !gesture.target && now>=state.cooldown && !state.until){
+      gesture.begin(target,position)
+      usePrompt.setState({target:null,message:''})
+      return
     }else if(state.until && now>=state.until){
       state.until=0
       usePrompt.setState({message:''})

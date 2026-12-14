@@ -29,7 +29,8 @@ export function Player({ spawn = [0,0.92,0], waterLevel, wake, swimmingAt, surfa
   const { world, rapier } = useRapier()
   const input = useControls()
   const character = useCharacter()
-  const interact = useInteractions(targets)
+  const gesture=character.animator.gesture
+  const interact = useInteractions(gesture,targets)
   const cameraRig = useMemo(() => new FollowCamera(rapier), [rapier])
   const probe = useMemo(()=>new rapier.Ray({x:0,y:0,z:0},{x:0,y:-1,z:0}),[rapier])
   const motion = useMemo(() => ({
@@ -68,8 +69,8 @@ export function Player({ spawn = [0,0.92,0], waterLevel, wake, swimmingAt, surfa
     const dt = world.timestep
     const { velocity, target, next } = motion
     const held = input.held
-    const x = Number(held.has('KeyD') || held.has('ArrowRight')) - Number(held.has('KeyA') || held.has('ArrowLeft'))
-    const z = Number(held.has('KeyS') || held.has('ArrowDown')) - Number(held.has('KeyW') || held.has('ArrowUp'))
+    const x = gesture.locked ? 0 : Number(held.has('KeyD') || held.has('ArrowRight')) - Number(held.has('KeyA') || held.has('ArrowLeft'))
+    const z = gesture.locked ? 0 : Number(held.has('KeyS') || held.has('ArrowDown')) - Number(held.has('KeyW') || held.has('ArrowUp'))
     const pos = player.translation()
     const immersion = swimmingAt && waterLevel!==undefined ? swimmingAt(pos.x,pos.z,waterLevel+.91-pos.y) : 0
     motion.swimming = MathUtils.damp(motion.swimming,immersion,7,dt)
@@ -79,10 +80,19 @@ export function Player({ spawn = [0,0.92,0], waterLevel, wake, swimmingAt, surfa
     target.set(x * Math.cos(yaw) + z * Math.sin(yaw), 0, z * Math.cos(yaw) - x * Math.sin(yaw))
       .normalize().multiplyScalar(speed)
     if (x || z) motion.facing = Math.atan2(-target.x, -target.z)
+    if(gesture.target && gesture.locked){
+      const dx=gesture.target.anchor.x-pos.x,dz=gesture.target.anchor.z-pos.z
+      const distance=Math.hypot(dx,dz)
+      if(distance>.08)motion.facing=Math.atan2(-dx,-dz)
+      const clearance=gesture.pickup?.clearance ?? 0
+      if(gesture.approach>0 && distance>clearance){
+        target.set(dx,0,dz).normalize().multiplyScalar(Math.min(2.55,(distance-clearance)*9))
+      }
+    }
     const response = motion.grounded ? 16 : 5
     velocity.x = MathUtils.damp(velocity.x, target.x, response, dt)
     velocity.z = MathUtils.damp(velocity.z, target.z, response, dt)
-    if (motion.grounded) velocity.y = input.jump ? 7.2 : 0
+    if (motion.grounded) velocity.y = input.jump && !gesture.locked ? 7.2 : 0
     input.jump = false
     velocity.y -= 19 * dt
 
@@ -112,7 +122,7 @@ export function Player({ spawn = [0,0.92,0], waterLevel, wake, swimmingAt, surfa
     cameraRig.update(camera, pos, input, world, body.current, dt, waterLevel)
     // Keep the view clear when a wall leaves no room behind the character.
     anchor.current.visible = cameraRig.distance > 0.65
-    interact(body.current,pos,camera,anchor.current.visible && motion.grounded && motion.swimming<.4,character.animator.audio)
+    interact(body.current,pos,camera,anchor.current.visible && motion.grounded && motion.swimming<.4,character.animator.audio,dt)
     motion.frames++
     motion.elapsed += dt
     if (motion.elapsed >= 0.1) {

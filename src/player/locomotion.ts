@@ -1,4 +1,5 @@
 import { AnimationMixer, Quaternion, MathUtils, SkinnedMesh, Vector3, type AnimationClip, type Object3D } from 'three'
+import { Gesture } from './gesture'
 import { Expression } from './face'
 import { Foley, type Surface } from './foley'
 
@@ -26,6 +27,7 @@ class Foot {
 }
 
 export class Locomotion {
+  readonly gesture=new Gesture()
   readonly audio=new Foley()
   readonly face:Expression
   private bones: Record<string,Object3D>={}
@@ -62,6 +64,8 @@ export class Locomotion {
     this.mixer=new AnimationMixer(model)
     this.actions=clips.map(clip=>this.mixer.clipAction(clip).play())
   }
+
+  applyGesture(model:Object3D){this.gesture.pose(this.bones,model)}
 
   update(m:Motion, dt:number){
     dt=min(dt,.08)
@@ -133,7 +137,7 @@ export class Locomotion {
     b.Scarf.rotation.x=.038*sin(time*2.6)+moving*(.22+.1*sin(2*cycle))
     for(const {side,sign} of this.feet){
       b['Clavicle'+side].rotation.z=sign*(.022*sin(this.idle*2*PI)+.065*this.air)
-      b['Hand'+side].rotation.x=.12*moving*cos(cycle)*sign
+      b['Hand'+side].rotation.set(.12*moving*cos(cycle)*sign,0,0)
       for(let i=0;i<5;i++){
         b['Digit'+i+side].rotation.z=-sign*(.065+.17*run)
         b['Tip'+i+side].rotation.z=-sign*(.12+.24*run)
@@ -175,6 +179,7 @@ export class Locomotion {
       const required=.8-foot.lift-Math.sqrt(.798**2-foot.ahead**2)
       drop=max(drop,min(.205,required)*(1-this.air)*(1-swim))
     }
+    drop+=(this.gesture.pickup?.low ? .325 : .235)*this.gesture.crouch
     this.pelvis=damp(this.pelvis,drop,drop>this.pelvis?58:24,dt)
     b.Hips.position.y=.9-this.pelvis
     b.Hips.position.x=.012*sin(cycle)*travel+.008*sin(time*1.66)*(1-moving)
