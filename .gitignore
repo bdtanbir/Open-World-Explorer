@@ -1,5 +1,49 @@
+# Dependencies and local package caches
 node_modules/
-dist/
-test-results/
-playwright-report/
+.npm/
+.pnpm-store/
+
+# Vite builds and TypeScript caches
+/dist/
+/dist-ssr/
+.vite/
+.vite-temp/
+*.tsbuildinfo
+*.local
+
+# Playwright output, coverage and local gameplay captures
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+/coverage/
+/.nyc_output/
+/screenshots/
+/recordings/
+
+# Local environment settings (keep shareable templates)
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.*.example
+
+# Logs and temporary files
+*.log
+/logs/
+/tmp/
+.cache/
+.eslintcache
+
+# Editor and operating system files
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/tasks.json
+*.swp
+*.swo
+*~
 .DS_Store
+Thumbs.db
+Desktop.ini
