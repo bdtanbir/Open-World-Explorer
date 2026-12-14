@@ -1,9 +1,10 @@
 import { create } from 'zustand'
 import { useEffect } from 'react'
 
-export const rangeMode = new URLSearchParams(location.search).has('range')
+const query = new URLSearchParams(globalThis.location?.search)
+export const rangeMode = query.has('range')
 
-export const islandMode = !rangeMode && !new URLSearchParams(location.search).has('course')
+export const islandMode = !rangeMode && !query.has('course')
 
 interface Runtime {
   locationName:string

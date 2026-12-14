@@ -53,5 +53,6 @@ export function resetProgress(){
   } catch {
     return useProgress.setState({warning:'Could not clear saved progress. Check browser storage and try again.'})
   }
+  window.dispatchEvent(new Event('progress-reset'))
   useProgress.setState({found:new Set(),readFailed:false,warning:''})
 }

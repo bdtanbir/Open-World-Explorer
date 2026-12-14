@@ -1,13 +1,17 @@
-import { SoundControls } from './audio/SoundControls'
+import { SoundControls as SoundPanel } from './audio/SoundControls'
 import { Journal } from './journal/Journal'
-import { lazy, Suspense } from 'react'
+import { lazy, memo, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Canvas } from '@react-three/fiber'
 import { Range } from './Range'
 import { Simulation } from './Simulation'
 import { islandMode, rangeMode, dropBall, toggleStats, useInput, useRuntime } from './runtime'
 import './style.css'
-import { InteractionPrompt } from './interaction/InteractionPrompt'
+import { InteractionPrompt as Prompt } from './interaction/InteractionPrompt'
+
+// The FPS and height readouts update frequently. These subscribe independently.
+const InteractionPrompt = memo(Prompt)
+const SoundControls = memo(SoundPanel)
 
 function Hud() {
   const { height, statsVisible, fps, minute, locationName } = useRuntime()
@@ -16,7 +20,7 @@ function Hud() {
     <>
       <header>
         <img width="42" height="42" src="/mark.svg" alt="" />
-        <div>Open World Explorer<small>{islandMode ? '09.6 / Juniper Isle' : rangeMode ? '01 / Physics range' : '02 / Movement course'}</small></div>
+        <div>Open World Explorer<small>{islandMode ? '09.8 / Juniper Isle' : rangeMode ? '01 / Physics range' : '02 / Movement course'}</small></div>
       </header>
       <div className="links">
         {!islandMode && <a href="/">Island</a>}

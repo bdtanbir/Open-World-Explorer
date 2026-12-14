@@ -20,7 +20,7 @@ for(const item of discoveries)test('collect '+item.name,async({page})=>{
   await expect(prompt.filter({hasText:item.name})).toHaveCount(0)
   await page.keyboard.down('w')
   try {
-    await expect(prompt).toContainText(item.name,{timeout:4500})
+    await page.waitForFunction(text=>document.querySelector('.interaction[data-active=true]')?.textContent?.includes(text),item.name,{timeout:4500})
   }finally{
     await page.keyboard.up('w')
   }

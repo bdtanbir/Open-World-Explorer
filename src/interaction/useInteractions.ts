@@ -29,6 +29,12 @@ export function useInteractions(gesture:Gesture,targets?:Targets) {
       state.until=0
       usePrompt.setState({target:null,message:''})
     }
+    function resetProgress(){
+      // An in-flight reach must not record a pickup after the save was cleared.
+      reset()
+      state.cooldown=0
+      useDiscovery.setState({name:'',message:''})
+    }
     function onKey(e:KeyboardEvent){
       if(e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.defaultPrevented)return
       if(e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input,textarea,select')))return
@@ -44,10 +50,12 @@ export function useInteractions(gesture:Gesture,targets?:Targets) {
     }
     window.addEventListener('keydown',onKey)
     window.addEventListener('blur',reset)
+    window.addEventListener('progress-reset',resetProgress)
     document.addEventListener('visibilitychange',reset)
     return ()=>{
       window.removeEventListener('keydown',onKey)
       window.removeEventListener('blur',reset)
+      window.removeEventListener('progress-reset',resetProgress)
       document.removeEventListener('visibilitychange',reset)
       reset()
     }
