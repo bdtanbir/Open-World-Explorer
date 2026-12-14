@@ -1,6 +1,7 @@
+import {Navigation,bindNavigation} from './Navigation'
 import type {Destination} from './waypoint'
 import {Exploration} from './fog'
-import {observeExploration} from './player'
+import {observePlayer} from './player'
 import {MapMarkers} from './MapMarkers'
 import {memo,useEffect,useRef,useState} from 'react'
 import {useMapSource} from './source'
@@ -13,6 +14,7 @@ const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'])
 export const WorldMap=memo(function WorldMap(){
   const source=useMapSource(s=>s.source)
   const destination=useRef<Destination>({})
+  const navigation=useRef<HTMLDivElement>(null)
   const dialog=useRef<HTMLDialogElement>(null)
   const canvas=useRef<HTMLCanvasElement>(null)
   const [open,setOpen]=useState(false)
@@ -22,7 +24,11 @@ export const WorldMap=memo(function WorldMap(){
     if(!source)return
     destination.current={}
     const exploration=new Exploration(source.extent)
-    const stop=observeExploration((x,z)=>exploration.visit(x,z))
+    const navigate=bindNavigation(navigation.current!,destination.current)
+    const stop=observePlayer((x,z,heading)=>{
+      exploration.visit(x,z)
+      if(!dialog.current?.open)navigate(x,z,heading)
+    })
     const worker=new Worker(new URL('./terrain.worker.ts',import.meta.url),{type:'module'})
     setStatus('Drawing the island…')
     worker.onmessage=({data}:MessageEvent<{bitmap:ImageBitmap,mist:ImageData}>)=>{
@@ -69,6 +75,7 @@ export const WorldMap=memo(function WorldMap(){
   },[open,source,status])
   if(!source)return null
   return <>
+    <Navigation ref={navigation}/>
     <button className="field-open chart-open" aria-label="Open map" aria-keyshortcuts="M" aria-haspopup="dialog" onClick={e=>{if(e.detail)e.currentTarget.blur();toggle()}}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
         <path d="M2 5 9 2l6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17"/>

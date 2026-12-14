@@ -4,15 +4,15 @@ type Track=(x:number,z:number,heading:number)=>void
 
 // The island has one player and one map. Position the arrow only while the chart is open.
 let updateArrow:Track|undefined
-let visit:((x:number,z:number)=>void)|undefined
+let observe:Track|undefined
 
-export function observeExploration(callback:typeof visit){
-  visit=callback
-  return ()=>{visit=undefined}
+export function observePlayer(callback:Track){
+  observe=callback
+  return ()=>{observe=undefined}
 }
 
 export const trackPlayer:Track=(x,z,heading)=>{
-  visit?.(x,z)
+  observe?.(x,z,heading)
   updateArrow?.(x,z,heading)
 }
 

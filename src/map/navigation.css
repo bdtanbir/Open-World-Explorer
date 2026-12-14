@@ -1,0 +1,55 @@
+.navigation {
+  position:absolute;left:50%;top:23px;transform:translateX(-50%);
+  pointer-events:none;user-select:none;display:grid;justify-items:center;gap:5px;
+  color:#fff4d5;font:600 14px system-ui,sans-serif;
+}
+.heading,.navigation-goal {
+  background:linear-gradient(125deg,#092b30f5,#11383bea);
+  border:1px solid #e7c486aa;box-shadow:0 3px 12px #07262d40;
+}
+.heading {width:270px;height:48px;position:relative;border-radius:15px;overflow:hidden}
+.heading::after {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,#0b2c31 0%,transparent 8% 92%,#103337);
+}
+.heading-track {
+  position:absolute;left:50%;top:8px;width:0;height:39px;
+  font:600 17px Georgia,serif;will-change:transform;
+}
+.heading-track span {position:absolute;transform:translateX(-50%);width:56px;text-align:center;line-height:21px}
+.heading-track span:nth-child(odd) {font:600 11px/21px system-ui;color:#c4d7ce}
+.heading-track span[data-north=true] {color:#ffbe87}
+.heading-track span::after {
+  content:"";display:block;height:7px;margin-top:2px;
+  background:linear-gradient(#ffe8b2,#ffe8b2) center/2px 100% no-repeat,
+    repeating-linear-gradient(90deg,#dfd6acaa 0 1px,transparent 1px 14px) center bottom/100% 4px no-repeat;
+}
+.heading b {position:absolute;bottom:1px;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top:0;border-bottom:8px solid #ffcf75}
+.navigation-goal:not([hidden]) {
+  display:flex;align-items:center;gap:6px;padding:4px 13px 4px 8px;border-radius:20px;
+  font-variant-numeric:tabular-nums;animation:goal-in .2s ease-out;
+}
+.navigation-goal svg {width:23px;height:23px}
+@keyframes goal-in {from{opacity:0;translate:0 -4px}}
+@media(prefers-reduced-motion:reduce){.navigation-goal:not([hidden]) {animation:none}}
+.island:has(.navigation) .location-name {top:116px}
+.island:has(.navigation) .discovery {top:max(16%,116px)}
+@media(max-width:940px) {
+  .heading {width:174px}
+  .navigation {top:10px;gap:2px}
+  .heading {height:38px;border-radius:12px}
+  .heading-track {top:2px}
+  .heading-track span::after {margin-top:0}
+  .navigation-goal:not([hidden]) {padding-block:2px;font-size:13px}
+}
+@media(min-width:545px) and (max-width:779px) {
+  .island:has(.navigation) header div {display:none}
+  .navigation {left:calc(50% - 65px)}
+}
+@media(max-width:849px){
+  .island:has(.navigation) .discovery {top:auto}
+}
+@media(max-width:544px) {
+  .navigation {top:164px}
+  .island:has(.navigation) .location-name {top:256px}
+}

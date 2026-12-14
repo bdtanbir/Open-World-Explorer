@@ -4,12 +4,18 @@ import {useMapSource,type MapSource} from './source'
 type Point={x:number,z:number}
 export type Destination={point?:Point}
 
-export function bearing(from:Point,to:Point){
+export function guidance(from:Point,to:Point){
   const dx=to.x-from.x,dz=to.z-from.z
   const distance=Math.hypot(dx,dz)
-  const degrees=(Math.round(Math.atan2(dx,-dz)*180/Math.PI)+360)%360
+  const angle=Math.atan2(dx,-dz)
+  const degrees=(Math.round(angle*180/Math.PI)+360)%360
   const direction=['N','NE','E','SE','S','SW','W','NW'][Math.round(degrees/45)%8]
-  return distance<.5?'Arrived':Math.round(distance)+' m · '+direction+' '+degrees+'°'
+  const text=distance<.5?'Arrived':Math.round(distance)+' m · '+direction+' '+degrees+'°'
+  return {angle,distance,text}
+}
+
+export function bearing(from:Point,to:Point){
+  return guidance(from,to).text
 }
 
 export function bindWaypoint(panel:HTMLDialogElement,sheet:HTMLCanvasElement,source:MapSource,
