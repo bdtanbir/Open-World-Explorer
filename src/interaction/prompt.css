@@ -1,0 +1,98 @@
+.interaction, #target-marker {
+  position:absolute;
+  pointer-events:none;
+  opacity:0;
+  transition:opacity .15s ease;
+}
+.interaction {
+  left:50%;
+  top:63%;
+  transform:translate(-50%,-50%);
+  width:max-content;
+  max-width:min(350px,calc(100% - 32px));
+  color:#fffaf0;
+}
+.interaction[data-active="true"], #target-marker.focused { opacity:1 }
+.interaction-card {
+  display:flex;
+  gap:15px;
+  align-items:center;
+  min-width:min(208px,60vw);
+  padding:12px 18px 12px 14px;
+  background:linear-gradient(115deg,#0b2427f7,#153335ed);
+  border:1px solid #ead393a6;
+  box-shadow:0 4px 18px #07171950,inset 0 0 0 3px #11202160;
+  border-radius:13px;
+  animation:present .19s ease-out;
+}
+.interaction-card kbd {
+  font:700 17px system-ui,sans-serif;
+  line-height:32px;
+  min-width:32px;
+  padding:0 3px;
+  background:#fff5d9;
+  border:1px solid #fffef1;
+  box-shadow:0 3px 0 #ad935d;
+  color:#153435;
+  text-align:center;
+  border-radius:8px;
+}
+.interaction-card svg { margin-left:auto; flex:none; color:#eacc8c }
+.interaction-label {
+  color:#f3d595;
+  text-transform:uppercase;
+  font:700 10px/1.5 system-ui,sans-serif;
+  letter-spacing:2px;
+}
+.interaction-card strong { font:600 18px/1.24 system-ui,sans-serif; letter-spacing:-.4px }
+.interaction-note { margin-top:5px; font:400 14px/1.45 system-ui,sans-serif; color:#e2ede7 }
+#target-marker {
+  width:16px;
+  height:16px;
+  transform:translate(-50%,-50%) rotate(45deg);
+  border:1.5px solid #ffe6a6;
+  background:#112829b8;
+  box-shadow:0 0 0 2px #10272b70,0 0 12px #ffde85a6;
+}
+#target-marker i {
+  display:block;
+  background:#fff1c2;
+  margin:5px;
+  height:6px;
+  box-shadow:0 0 6px #ffd882;
+}
+#target-marker.focused i { animation:glint .38s ease-out }
+@keyframes present { from {opacity:0; transform:translateY(6px)} }
+@keyframes glint { from {transform:scale(2.5)} }
+@media(max-height:510px){
+  .interaction {top:50%}
+  .interaction-card {padding:7px 12px;gap:10px}
+  .interaction-note {font-size:12px;margin-top:2px}
+}
+@media(max-width:599px) and (min-height:660px){
+  .interaction { top:31% }
+}
+@media(min-width:600px){
+  .interaction { --inset:clamp(56px,9vw,90px) }
+  .interaction {
+    top:53%;
+    left:calc(50% + var(--inset));
+    transform:translateY(-50%);
+    transition:opacity .15s ease, left .22s ease, transform .22s ease;
+    max-width:min(350px,calc(50% - var(--inset) - 10px));
+  }
+  #target-marker[data-side="left"] + .interaction {
+    left:calc(50% - var(--inset));
+    transform:translate(-100%,-50%);
+  }
+}
+@media(min-width:600px) and (max-width:849px){
+  .interaction { top:49% }
+  .interaction-card { min-width:0; gap:10px }
+  .interaction-card svg { display:none }
+  .interaction-card strong { font-size:16px }
+}
+@media(prefers-reduced-motion:reduce){
+  .interaction, #target-marker {transition:none}
+  .interaction-card, #target-marker.focused i {animation:none}
+}
