@@ -1,3 +1,4 @@
+import { Journal } from './journal/Journal'
 import { lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Canvas } from '@react-three/fiber'
@@ -14,7 +15,7 @@ function Hud() {
     <>
       <header>
         <img width="42" height="42" src="/mark.svg" alt="" />
-        <div>Open World Explorer<small>{islandMode ? '09.4 / Juniper Isle' : rangeMode ? '01 / Physics range' : '02 / Movement course'}</small></div>
+        <div>Open World Explorer<small>{islandMode ? '09.5 / Juniper Isle' : rangeMode ? '01 / Physics range' : '02 / Movement course'}</small></div>
       </header>
       <div className="links">
         {!islandMode && <a href="/">Island</a>}
@@ -27,6 +28,7 @@ function Hud() {
       </aside>}
       {locationName && <div className="location-name" key={locationName} role="status">{locationName}</div>}
       {islandMode && <InteractionPrompt />}
+      {islandMode && height!==null && <Journal />}
       <nav>
         {height === null ? islandMode ? 'Loading Juniper Isle…' : 'Initializing physics…' : <>
           {rangeMode ? <button onClick={dropBall}><kbd>Space</kbd>Drop ball</button> : <>

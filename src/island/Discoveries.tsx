@@ -1,3 +1,4 @@
+import { record, useProgress } from '../journal/progress'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Group, Vector3 } from 'three'
@@ -65,7 +66,7 @@ function Pickup({item,height,targets}:Props & {item:Find}){
   const anchor=useMemo(()=>new Vector3(x,height(x,z)+(low ? .39 : .64),z),[height,x,z,low])
   const group=useRef<Group>(null!)
   const sparks=useRef<Group>(null!)
-  const collected=useRef(false)
+  const collected=()=>useProgress.getState().found.has(id)
   const pickup=useRef({
     object:null! as Group,book:id==='book',low,busy:false,
     // Keep the raised pendant clear of the lookout railing.
@@ -73,14 +74,14 @@ function Pickup({item,height,targets}:Props & {item:Find}){
     width:id==='crystal' ? .245 : .29,
   })
   useEffect(()=>{
-    try { if(localStorage.getItem(key)==='1')collected.current=true } catch { /* session only */ }
-    if(collected.current)return
+    try { if(localStorage.getItem(key)==='1')record(id) } catch { /* session only */ }
+    if(collected())return
     pickup.current.object=group.current
     return targets.registerPoint({
       pickup:pickup.current,
-      name,action:'Collect',anchor,range:id==='crystal' ? 1.3 : 2.35,available:()=>!collected.current,
+      name,action:'Collect',anchor,range:id==='crystal' ? 1.3 : 2.35,available:()=>!collected(),
       activate:()=>{
-        collected.current=true
+        record(id)
         try { localStorage.setItem(key,'1') } catch { /* session only */ }
         return {message:note,sound:'discovery'}
       },
@@ -90,7 +91,7 @@ function Pickup({item,height,targets}:Props & {item:Find}){
     const g=group.current
     sparks.current.visible=!pickup.current.busy
     if(pickup.current.busy)return
-    g.visible=!collected.current && camera.position.distanceToSquared(anchor)<55**2
+    g.visible=!collected() && camera.position.distanceToSquared(anchor)<55**2
     if(!g.visible)return
     const t=clock.elapsedTime
     g.position.y=anchor.y+.055*Math.sin(2*t)

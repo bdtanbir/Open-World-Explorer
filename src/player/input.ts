@@ -24,6 +24,7 @@ export function useControls() {
     function reset() {
       input.held.clear()
       input.jump = false
+      if(drag && canvas.hasPointerCapture(drag.pointerId))canvas.releasePointerCapture(drag.pointerId)
       drag = undefined
     }
     function start(e: PointerEvent) {
@@ -48,6 +49,7 @@ export function useControls() {
     window.addEventListener('keydown', down, { signal })
     window.addEventListener('keyup', up, { signal })
     window.addEventListener('blur', reset, { signal })
+    window.addEventListener('journal-open', reset, { signal })
     document.addEventListener('visibilitychange', reset, { signal })
     canvas.addEventListener('pointerdown', start, { signal })
     canvas.addEventListener('pointermove', move, { signal })

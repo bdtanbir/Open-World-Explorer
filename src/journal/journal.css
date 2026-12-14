@@ -1,0 +1,85 @@
+.field-open {
+  position:absolute;right:24px;top:82px;
+  color:#fff5df;background:#103638f5;
+  font-size:14px;padding:9px 13px;
+  box-shadow:0 3px 12px #0a20252b;
+}
+.field-open:hover,.field-bottom button:hover {background:#245854}
+.field-open svg {width:23px;color:#ffd893}
+.field {
+  width:min(850px,calc(100vw - 32px));
+  max-width:none;max-height:calc(100dvh - 36px);
+  padding:0;border:1px solid #e8c991;border-radius:19px;
+  box-sizing:border-box;overflow:auto;overscroll-behavior:contain;
+  color:#193839;background:#faf5e8;
+  font:500 14px/1.45 system-ui,sans-serif;
+  box-shadow:0 30px 90px #071d2199;
+  scrollbar-color:#97764e #ede5d4;
+  overflow-wrap:anywhere;
+}
+.field::backdrop {background:#041b20a6;backdrop-filter:blur(5px)}
+.field-banner {
+  position:relative;padding:26px 32px;
+  background:#103638 url('./ridge.svg') right center / auto 100% no-repeat;
+  color:#fff6dd;
+}
+.field-kicker,.field-status {
+  font:700 11px/1.5 system-ui,sans-serif;
+  letter-spacing:2.5px;text-transform:uppercase;color:#f6d091;
+}
+.field-kicker::before {content:'✦';margin-right:9px}
+.field h1 {font:400 clamp(28px,4vw,41px)/1.12 Georgia,serif;margin:6px 0 17px;letter-spacing:-.8px}
+.field-progress {font-size:13px;color:#e2e9df}
+.field-progress b {color:#ffda97}
+.field progress {display:block;appearance:none;border:none;width:min(260px,100%);height:5px;margin-top:9px;background:#ffffff36;border-radius:5px;overflow:hidden}
+.field progress::-webkit-progress-bar {background:transparent}
+.field progress::-webkit-progress-value {background:#ffce7e}
+.field progress::-moz-progress-bar {background:#ffce7e}
+.field-close {
+  position:absolute;right:16px;top:16px;
+  border:1px solid #ffecbc87;background:#0e3033cd;
+  width:36px;height:36px;border-radius:50%;justify-content:center;
+  font:24px/1 system-ui;
+}
+.field-close:hover {background:#103638}
+.field button:focus-visible,.field-open:focus-visible {outline:3px solid #d88a2b;outline-offset:2px}
+.field-body {padding:20px 28px}
+.field-sections {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:#eae4d5;border-radius:12px;padding:5px}
+.field-sections button {justify-content:center;flex-wrap:wrap;font-weight:650;gap:8px}
+.field-sections button:hover {background:#fffbf1}
+.field-sections button[aria-pressed=true],.field-bottom button {color:#fff6dd;background:#164642}
+.field-sections span {font:600 12px monospace;letter-spacing:-.6px;border-radius:6px;background:#142c3012;padding:3px 7px}
+.field-sections button[aria-pressed=true] span {color:#ffdb9d;background:#fffbef17}
+.field ul {list-style:none;padding:0;margin:10px 0 18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+.field li {display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;align-items:center;padding:17px 0;border-bottom:1px solid #dacfb9}
+.field-stamp {width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:#eee9db;border:1px dashed #b8ad95;color:#807865}
+.field-stamp svg {width:32px}
+.field-status {font-size:10px;letter-spacing:1.4px;color:#76684e}
+.field h2 {font:600 19px/1.2 Georgia,serif;margin:3px 0;color:#585649}
+.field p {font-size:13px;margin:0;color:#676454}
+.field [data-seen=true] .field-stamp {background:#174843;color:#ffda91;border:1px solid #e2b663;box-shadow:inset 0 0 0 3px #174843,inset 0 0 0 4px #f9d89775}
+.field [data-seen=true] .field-status {color:#17725b}
+.field [data-seen=true] h2 {color:#123c39}
+.field-bottom {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;color:#685e49;font-size:12px}
+.field-bottom button {font-size:14px;font-weight:600;padding:9px 14px}
+@media(max-width:760px){
+  .field-banner {background-image:linear-gradient(90deg,#103638 8%,#103638e8 40%,#10363822),url('./ridge.svg');padding:24px 58px 24px 19px}
+  .field-body {padding:14px 16px}
+  .field ul {grid-template-columns:minmax(0,1fr)}
+  .field-sections button {flex-direction:column;gap:4px;padding:7px 1px;font-size:clamp(11px,3vw,14px)}
+  .field li {padding:13px 0}
+}
+@media(max-width:544px){
+  .field-open {top:120px;right:12px;padding:5px 8px;gap:5px;font-size:13px}
+  .field-open kbd {display:none}
+  .field {width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}
+  .field-close {top:12px;right:12px}
+}
+@media(max-width:351px){
+  .field-open {top:76px}
+  .field-open svg {display:none}
+  .field-body {padding:12px 8px}
+}
+.field .field-notes {grid-template-columns:minmax(0,1fr)}
+.field-notes li {padding:24px 8px}
+.field-notes [data-seen=true] p {margin-top:10px;font:italic 19px/1.5 Georgia,serif;color:#294b44}

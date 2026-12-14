@@ -1,3 +1,4 @@
+import { record } from '../journal/progress'
 import { useMemo,useEffect,useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useRapier } from '@react-three/rapier'
@@ -61,13 +62,14 @@ export function Landmarks({height,rock,targets,atmosphere,focus}:Props){
     materials.cloth.map?.dispose()
   },[places,materials])
 
-  // A transient location caption, with no discovery history or saved state.
+  // Record arrivals only during gameplay, never from a survey camera.
   const nearby=useRef<Workshop|null>(null)
   useEffect(()=>()=>useRuntime.setState({locationName:''}),[])
   useFrame(({camera})=>{
     for(const place of places){
       const distanceSq=place.group.position.distanceToSquared(focus??camera.position)
       if(!focus && !nearby.current && distanceSq<17*17){
+        record(place.site.id)
         nearby.current=place
         useRuntime.setState({locationName:place.site.name})
       }else if(nearby.current===place && distanceSq>24*24){
