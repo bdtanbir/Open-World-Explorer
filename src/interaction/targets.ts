@@ -1,9 +1,11 @@
+import type {Site} from '../landmarks/sites'
 import type { RapierCollider, RapierRigidBody, useRapier } from '@react-three/rapier'
 import { Quaternion, Vector3, type Camera, type Group } from 'three'
 
 export interface Interaction {
   name: string
   action: string
+  site?: Site['id']
   anchor: Vector3
   range: number
   pickup?: {object:Group,book:boolean,low:boolean,clearance:number,width:number,busy:boolean}

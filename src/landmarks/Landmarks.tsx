@@ -39,7 +39,7 @@ export function Landmarks({height,rock,targets,atmosphere,focus}:Props){
       }
       collider(structure)
       const remove=features.map(({vertices,anchor})=>targets.register(collider(vertices),{
-        name:site.name,action:site.verb,range:2.6,
+        site:site.id,name:site.name,action:site.verb,range:2.6,
         anchor:new Vector3(site.x+anchor[0],base+anchor[1],site.z+anchor[2]),
         activate:()=>({message:site.text,sound:site.id==='falls'||site.id==='camp'?'leaves':'stone'}),
       }))

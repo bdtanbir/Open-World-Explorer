@@ -33,7 +33,7 @@ export function coast(x: number, z: number) {
 }
 
 // Signed distance to the tidal channels and lake basins, in metres.
-function waterways(x: number, z: number) {
+export function waterways(x: number, z: number) {
   const stream = max(abs(x - 14 - 9 * sin((z-134)/18) - 3 * sin(z/8)) - 5, 16 - z)
   const branch = max(abs(z - 42 - 9 * sin(x/22)) - 4, x - 12)
   const lake = hypot((x - 10) * 0.81, z - 19) - 28

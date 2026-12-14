@@ -1,3 +1,8 @@
+import {useMix} from '../audio/mix'
+import {Soundscape} from '../audio/soundscape'
+import {islandMode} from '../runtime'
+import type {Site} from '../landmarks/sites'
+
 export type Surface = 'grass' | 'sand' | 'dirt' | 'stone' | 'water'
 export type Cue = 'step' | 'takeoff' | 'impact'
 
@@ -54,32 +59,75 @@ export class Foley {
   cue=''
   surface: Surface='dirt'
 
+  private master?:GainNode
+  ambience?:Soundscape
+
   listen(){
     const unlock=()=>{
-      if(!window.AudioContext)return
-      const ctx=this.context??=new AudioContext({latencyHint:'interactive'})
-      if(ctx.state==='suspended')void ctx.resume()
+      if(!window.AudioContext || document.hidden)return
+      if(!this.context){
+        const ctx=this.context=new AudioContext({latencyHint:'interactive'})
+        this.master=ctx.createGain()
+        this.master.gain.value=islandMode ? useMix.getState().master/100 : 1
+        this.master.connect(ctx.destination)
+        if(islandMode){
+          this.ambience=new Soundscape(ctx,this.master)
+          ctx.onstatechange=()=>useMix.setState({enabled:ctx.state==='running'})
+          useMix.setState({enabled:ctx.state==='running'})
+        }
+      }
+      if(this.context.state==='suspended')void this.context.resume()
     }
-    window.addEventListener('keydown',unlock)
-    window.addEventListener('pointerdown',unlock)
+    const visibility=()=>{
+      if(document.hidden)void this.context?.suspend()
+      else if(this.context)unlock()
+    }
+    const page=()=>this.interact('page')
+    const unsubscribe=useMix.subscribe(({master})=>{
+      if(this.context)this.master?.gain.setTargetAtTime(master/100,this.context.currentTime,.015)
+    })
+    window.addEventListener('keydown',unlock,true)
+    window.addEventListener('pointerdown',unlock,true)
+    window.addEventListener('journal-page',page)
+    document.addEventListener('visibilitychange',visibility)
     return ()=>{
-      window.removeEventListener('keydown',unlock)
-      window.removeEventListener('pointerdown',unlock)
-      void this.context?.close()
+      unsubscribe()
+      window.removeEventListener('keydown',unlock,true)
+      window.removeEventListener('pointerdown',unlock,true)
+      window.removeEventListener('journal-page',page)
+      document.removeEventListener('visibilitychange',visibility)
+      this.ambience?.dispose()
+      this.ambience=undefined
+      if(this.context){
+        this.context.onstatechange=null
+        void this.context.close()
+        this.context=undefined
+      }
+      useMix.setState({enabled:false})
     }
   }
 
   // Separate from the gait voice so walking cannot cut off an inspection.
-  interact(sound:'leaves'|'stone'|'discovery',paper=false) {
+  interact(sound:'leaves'|'stone'|'discovery'|'page',paper=false,site?:Site['id']) {
     const ctx=this.context
     if(!ctx || document.hidden)return
     const leaves=sound==='leaves'
-    const duration=sound==='discovery'?1.4:leaves?1.15:.44
+    const pitch=site ? {gate:294,camp:196,grotto:1047,falls:587,spire:784,wreck:165}[site] : 392
+    const duration=sound==='page' ? .36 : sound==='discovery'?1.4:leaves?1.15:.44
     const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate)
     const wave=buffer.getChannelData(0)
+    const notes=paper ? [523,659,784] : [659,988,1318]
     let low=0,mid=0
     for(let i=0;i<wave.length;i++){
       const t=i/ctx.sampleRate
+      if(sound==='page'){
+        const n=Math.random()*2-1
+        low+=.09*(n-low)
+        mid+=(.32+.36*Math.sin(t*8))*(n-mid)
+        const fold=Math.exp(-85*Math.abs(t-.26))
+        wave[i]=(mid-low)*(.087*Math.sin(Math.PI*t/duration)**2+.15*fold)
+        continue
+      }
       if(sound==='discovery'){
         const rustle=Math.random()*2-1
         low+=.25*(rustle-low)
@@ -87,7 +135,7 @@ export class Foley {
         for(let j=0;j<3;j++){
           const age=t-.105*j
           if(age<0)break
-          const phase=Math.PI*2*[659,988,1318][j]*age
+          const phase=Math.PI*2*notes[j]*age
           wave[i]+=.12*(Math.sin(phase)+.22*Math.sin(2.01*phase))*Math.min(1,age*160,(duration-t)*30)*Math.exp(-5*age)
         }
         continue
@@ -98,16 +146,17 @@ export class Foley {
       const ring=(hz:number)=>Math.sin(Math.PI*2*t*hz)
       const texture=leaves
         ? .22*(mid-low)*(.66+.21*ring(3.4)+.1*ring(7.5))*Math.sin(Math.PI*t/duration)
-        : .41*low*Math.exp(-31*t)+.09*ring(392)*Math.exp(-17*t)
-      wave[i]=(texture+.059*ring(leaves?880:784)*Math.exp(-11*t)+.028*ring(1175)*Math.exp(-7*t))
+        : .41*low*Math.exp(-31*t)+.09*ring(pitch)*Math.exp(-17*t)
+      wave[i]=(texture+.059*ring(site ? pitch*2.01 : leaves?880:784)*Math.exp(-11*t)+.028*ring(pitch*2.997)*Math.exp(-7*t))
         *Math.min(1,t*320,(duration-t)*50)
     }
     const source=ctx.createBufferSource()
     source.buffer=buffer
     const gain=ctx.createGain()
+    if(sound==='page')source.playbackRate.value=.92+.16*Math.random()
     this.interactionVoice?.gain.setTargetAtTime(0,ctx.currentTime,.006)
     this.interactionVoice=gain
-    source.connect(gain).connect(ctx.destination)
+    source.connect(gain).connect(this.ambience?.effects ?? this.master!)
     source.onended=()=>{source.disconnect();gain.disconnect()}
     source.start()
   }
@@ -128,7 +177,7 @@ export class Foley {
     sound.playbackRate.value=(impact?.77:lift?1.3:.98)+Math.random()*.09
     gain.gain.value=(impact?.76:lift?.36:.43)*strength
     this.previous?.gain.setTargetAtTime(0,now,.006)
-    sound.connect(gain).connect(ctx.destination)
+    sound.connect(gain).connect(this.ambience?.gait ?? this.master!)
     sound.onended=()=>{sound.disconnect();gain.disconnect()}
     sound.start()
     this.previous=gain

@@ -70,7 +70,7 @@ export function useInteractions(gesture:Gesture,targets?:Targets) {
         const target=gesture.target
         gesture.contacted=true
         const result=target.activate()
-        audio.interact(result.sound,target.pickup?.book)
+        audio.interact(result.sound,target.pickup?.book,target.site)
         state.cooldown=now+550
         if(target.pickup){
           state.active=null

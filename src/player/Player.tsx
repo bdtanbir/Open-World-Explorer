@@ -120,6 +120,7 @@ export function Player({ spawn = [0,0.92,0], waterLevel, wake, swimmingAt, surfa
       wake.set(pos.x,pos.y,pos.z,MathUtils.damp(wake.w,strength,6,dt))
     }
     cameraRig.update(camera, pos, input, world, body.current, dt, waterLevel)
+    character.animator.audio.ambience?.update(pos,cameraRig.yaw,useRuntime.getState().minute)
     // Keep the view clear when a wall leaves no room behind the character.
     anchor.current.visible = cameraRig.distance > 0.65
     interact(body.current,pos,camera,anchor.current.visible && motion.grounded && motion.swimming<.4,character.animator.audio,dt)

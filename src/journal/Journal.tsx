@@ -54,6 +54,7 @@ export const Journal=memo(function Journal(){
     const panel=dialog.current!
     if(panel.open)return panel.close()
     window.dispatchEvent(new Event('journal-open'))
+    window.dispatchEvent(new Event('journal-page'))
     panel.showModal()
     panel.scrollTop=0
   }
@@ -82,7 +83,10 @@ export const Journal=memo(function Journal(){
       <div className="field-body">
         <div className="field-sections" role="group" aria-label="Journal sections">
           {(Object.keys(sections) as Section[]).map(key=>
-            <button key={key} aria-pressed={section===key} onClick={()=>setSection(key)}>
+            <button key={key} aria-pressed={section===key} onClick={()=>{
+              if(section!==key)window.dispatchEvent(new Event('journal-page'))
+              setSection(key)
+            }}>
               {key} <span>{count(key)} / {sections[key].length}</span>
             </button>)}
         </div>

@@ -13,7 +13,7 @@ test('approach, activate once, dismiss, leave and change object',async({page})=>
     const start=AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start=function(...args){
       const buffer=this.buffer
-      if(buffer && buffer.duration>.42 && buffer.getChannelData(0).some(v=>Math.abs(v)>.01)){
+      if(!this.loop && buffer && buffer.duration>.42 && buffer.getChannelData(0).some(v=>Math.abs(v)>.01)){
         document.body.dataset.cues=(document.body.dataset.cues??'')+buffer.duration+','
       }
       start.apply(this,args)

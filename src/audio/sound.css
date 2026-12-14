@@ -1,0 +1,29 @@
+#sound-panel {
+  margin:auto;
+  width:min(284px,calc(100vw - 64px));
+  max-height:calc(100dvh - 64px);
+  overflow:auto;
+  color:#fff6df;
+  background:#103638fa;
+  border:1px solid #e3be80;
+  border-radius:16px;
+  box-shadow:0 12px 38px #071b1fb0;
+  padding:16px 22px 24px;
+  font:600 14px system-ui,sans-serif;
+}
+.sound-title {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  font:24px Georgia,serif;
+  border-bottom:1px solid #fff3;
+  padding-bottom:9px;
+}
+#sound-panel label {
+  display:grid;
+  grid-template-columns:1fr auto;
+  gap:9px;
+  margin-top:18px;
+}
+#sound-panel output {color:#ffdb97;font:14px monospace}
+#sound-panel input {grid-column:1/-1;width:100%;margin:0;accent-color:#f7c77e;cursor:pointer}
