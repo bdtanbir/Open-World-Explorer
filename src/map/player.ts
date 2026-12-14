@@ -16,14 +16,14 @@ export const trackPlayer:Track=(x,z,heading)=>{
   updateArrow?.(x,z,heading)
 }
 
-export function bindPlayer(marker:SVGSVGElement,extent:number,onPosition:(x:number,y:number,viewChanged:boolean)=>void){
+export function bindPlayer(marker:SVGSVGElement,extent:number,onPosition:(x:number,y:number,viewChanged:boolean,worldX:number,worldZ:number)=>void){
   let left=0,top=0,size=0
   let lastX=NaN,lastZ=NaN,lastHeading=NaN
   let point:ReturnType<typeof project>|undefined
   function place(viewChanged=false){
     if(!point || !size)return
     const x=left+point.u*size,y=top+point.v*size
-    onPosition(x,y,viewChanged)
+    onPosition(x,y,viewChanged,lastX,lastZ)
     // Three rotates about +Y, while positive screen angles turn clockwise.
     marker.style.transform='translate('+x+'px,'+y+'px) rotate('+(-lastHeading)+'rad)'
   }

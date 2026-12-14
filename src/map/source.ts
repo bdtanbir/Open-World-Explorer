@@ -9,4 +9,4 @@ export interface MapSource {
 }
 
 // Borrow the finalized island arrays. Only the illustration worker receives copies.
-export const useMapSource=create<{source?:MapSource}>(()=>({}))
+export const useMapSource=create<{source?:MapSource,height?:(x:number,z:number)=>number}>(()=>({}))

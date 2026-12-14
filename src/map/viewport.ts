@@ -1,13 +1,21 @@
+import {bindWaypoint,type Destination} from './waypoint'
+import type {MapSource} from './source'
 import {bindMarkers} from './markers'
 import {bindPlayer} from './player'
 
-export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,extent:number){
-  const markers=bindMarkers(panel)
-  const player=bindPlayer(panel.querySelector<SVGSVGElement>('.chart-player')!,extent,markers.player)
+export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,source:MapSource,destination:Destination){
+  const {extent}=source
   const controller=new AbortController()
   const {signal}=controller
+  const markers=bindMarkers(panel)
+  const waypoint=bindWaypoint(panel,canvas,source,destination,signal,markers.waypoint)
+  const player=bindPlayer(panel.querySelector<SVGSVGElement>('.chart-player')!,extent,(x,y,changed,wx,wz)=>{
+    markers.player(x,y,changed)
+    waypoint.player(x,y,wx,wz)
+  })
   const scale=panel.querySelector<HTMLElement>('.chart-scale')!
   const zoomLabel=panel.querySelector<HTMLElement>('.chart-level')!
+  let tap:number|undefined
   const pointers=new Map<number,{x:number,y:number}>()
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   let width=0,height=0,base=0,frame=0
@@ -23,6 +31,7 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,extent
     const size=base*zoom
     const left=x-size/2,top=y-size/2
     canvas.style.transform='translate3d('+left+'px,'+top+'px,0) scale('+size/canvas.width+')'
+    waypoint.view(left,top,size)
     player.view(left,top,size)
     markers.view(left,top,size,width,height)
     if(size===lastSize)return
@@ -68,7 +77,8 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,extent
     magnify(Math.exp(-e.deltaY*(e.deltaMode===0?.0016:.035)),e.clientX-width/2,e.clientY-height/2)
   },{signal,passive:false})
   panel.addEventListener('pointerdown',e=>{
-    if(e.button!==0 || (e.target as Element).closest('button,.chart-key') || pointers.size>=2)return
+    if(e.button!==0 || (e.target as Element).closest('button,.chart-key,.chart-destination,.chart-controls') || pointers.size>=2)return
+    tap=pointers.size?undefined:e.pointerId
     panel.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
     panel.classList.add('dragging')
@@ -77,6 +87,10 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,extent
     const point=pointers.get(e.pointerId)
     if(!point)return
     const dx=e.clientX-point.x,dy=e.clientY-point.y
+    if(tap===e.pointerId){
+      if(Math.hypot(dx,dy)<6)return
+      tap=undefined
+    }
     if(pointers.size===2){
       const other=Array.from(pointers.values()).find(p=>p!==point)!
       const before=Math.hypot(point.x-other.x,point.y-other.y)
@@ -86,6 +100,12 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,extent
     tx+=dx/pointers.size;ty+=dy/pointers.size
     point.x=e.clientX;point.y=e.clientY
     update()
+  },{signal})
+  panel.addEventListener('pointerup',e=>{
+    const start=pointers.get(e.pointerId)
+    if(start && tap===e.pointerId && Math.hypot(start.x-e.clientX,start.y-e.clientY)<6)
+      waypoint.place(e.clientX,e.clientY)
+    tap=undefined
   },{signal})
   panel.addEventListener('lostpointercapture',e=>{
     pointers.delete(e.pointerId)

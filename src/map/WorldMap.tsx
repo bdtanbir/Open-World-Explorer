@@ -1,3 +1,4 @@
+import type {Destination} from './waypoint'
 import {Exploration} from './fog'
 import {observeExploration} from './player'
 import {MapMarkers} from './MapMarkers'
@@ -11,6 +12,7 @@ const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'])
 
 export const WorldMap=memo(function WorldMap(){
   const source=useMapSource(s=>s.source)
+  const destination=useRef<Destination>({})
   const dialog=useRef<HTMLDialogElement>(null)
   const canvas=useRef<HTMLCanvasElement>(null)
   const [open,setOpen]=useState(false)
@@ -18,6 +20,7 @@ export const WorldMap=memo(function WorldMap(){
 
   useEffect(()=>{
     if(!source)return
+    destination.current={}
     const exploration=new Exploration(source.extent)
     const stop=observeExploration((x,z)=>exploration.visit(x,z))
     const worker=new Worker(new URL('./terrain.worker.ts',import.meta.url),{type:'module'})
@@ -61,7 +64,7 @@ export const WorldMap=memo(function WorldMap(){
     if(!open || !source || status || !canvas.current)return
     const sheet=canvas.current
     dialog.current!.querySelector('.chart-surface')!.append(sheet)
-    const dispose=viewport(dialog.current!,sheet,source.extent)
+    const dispose=viewport(dialog.current!,sheet,source,destination.current)
     return ()=>{dispose();sheet.remove()}
   },[open,source,status])
   if(!source)return null
@@ -74,6 +77,14 @@ export const WorldMap=memo(function WorldMap(){
     <dialog ref={dialog} className="chart" aria-labelledby="chart-title" onCancel={e=>{e.preventDefault();toggle()}} onKeyDown={e=>{if(status || !movement.has(e.code))e.stopPropagation()}}>
       <div className="chart-surface">
         {open && !status && <MapMarkers extent={source.extent}/>}
+        <div className="chart-route" hidden/>
+        <svg className="chart-flag" role="img" aria-label="Custom waypoint" viewBox="0 0 44 52">
+          <ellipse cx="12" cy="44" rx="9" ry="4" fill="#122f36" stroke="#ffe4ae" strokeWidth="2"/>
+          <path d="M12 44V5" stroke="#142f36" strokeWidth="6"/>
+          <path d="M12 44V5" stroke="#fff0bd" strokeWidth="3"/>
+          <path d="M12 6Q19 2 28 6T42 6L34 16 41 25Q35 28 27 24T12 24Z" fill="#cf4939" stroke="#ffe4ae" strokeWidth="2"/>
+          <path d="m23 10 4 5-4 5-4-5Z" fill="#fff4ca"/>
+        </svg>
         <svg className="chart-player" role="img" aria-label="Your position and facing direction" viewBox="-24 -24 48 48">
           <circle r="18" fill="#10383f" stroke="#fff2bf" strokeWidth="1.6"/>
           <circle r="15" fill="none" stroke="#d5ad67" strokeWidth=".8"/>
@@ -94,7 +105,14 @@ export const WorldMap=memo(function WorldMap(){
       {status?<span role="status">{status}</span>:<>
         <div className="chart-north">N<svg viewBox="0 0 30 48" aria-hidden="true"><path d="M15 3 3 43l12-9 12 9Z" fill="none" stroke="currentColor"/><path d="M15 3 3 43l12-9Z" fill="currentColor"/></svg></div>
         <div className="chart-scale"/>
-        <div className="chart-help">WASD to move <i>◆</i> Drag to pan <i>◆</i> Scroll to zoom</div>
+        <div className="chart-destination">
+          <span className="chart-instruction">Tap land to set a waypoint<span className="chart-help"><i>◆</i> WASD to move <i>◆</i> Drag to pan <i>◆</i> Scroll to zoom</span></span>
+          <div className="chart-target" hidden>
+            <span><small>Waypoint</small><strong/></span>
+            <button aria-label="Clear waypoint" title="Clear waypoint">×</button>
+          </div>
+          <span className="chart-warning" role="alert"/>
+        </div>
         <div className="chart-controls">
           <button data-out aria-label="Zoom out" title="Zoom out (−)">−</button>
           <span className="chart-level"/>

@@ -112,11 +112,11 @@ export function Island() {
   })
   useEffect(()=>{
     if(survey)return
-    useMapSource.setState({source:{
+    useMapSource.setState({height:terrain.height,source:{
       positions:terrain.positions,extent,solids:landscape.solids,
       biome:terrain.geometry.attributes.biome.array as Float32Array,
     }})
-    return ()=>useMapSource.setState({source:undefined})
+    return ()=>useMapSource.setState({height:undefined,source:undefined})
   },[terrain,landscape,survey])
   const [x,z] = survey ? starts.forest : site && Object.hasOwn(starts,site) ? starts[site] : starts.river
   return <>

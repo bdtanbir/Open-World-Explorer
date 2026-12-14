@@ -7,9 +7,10 @@ export function bindMarkers(panel:HTMLDialogElement){
   }))
   let left=0,top=0,size=0,width=0,height=0
   let playerX=Infinity,playerY=Infinity
+  let flagX=Infinity,flagY=Infinity
   const offsets=[[0,0],[0,-44],[44,0],[-44,0],[0,44],[32,-32],[-32,-32],[32,32],[-32,32]]
   function layout(){
-    const occupied=[{x:playerX,y:playerY}]
+    const occupied=[{x:playerX,y:playerY},{x:flagX+8,y:flagY-20}]
     for(const {node,u,v,button,line} of pins){
       if(node.hidden)continue
       const x=left+u*size,y=top+v*size
@@ -31,6 +32,7 @@ export function bindMarkers(panel:HTMLDialogElement){
   }
   return {
     layout,
+    waypoint(x:number,y:number){flagX=x;flagY=y},
     view(x:number,y:number,w:number,panelWidth:number,panelHeight:number){
       left=x;top=y;size=w;width=panelWidth;height=panelHeight
       layout()
