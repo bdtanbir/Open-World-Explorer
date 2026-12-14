@@ -70,16 +70,25 @@ export class Foley {
   }
 
   // Separate from the gait voice so walking cannot cut off an inspection.
-  interact(sound:'leaves'|'stone') {
+  interact(sound:'leaves'|'stone'|'discovery') {
     const ctx=this.context
     if(!ctx || document.hidden)return
     const leaves=sound==='leaves'
-    const duration=leaves?1.15:.44
+    const duration=sound==='discovery'?1.4:leaves?1.15:.44
     const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate)
     const wave=buffer.getChannelData(0)
     let low=0,mid=0
     for(let i=0;i<wave.length;i++){
       const t=i/ctx.sampleRate
+      if(sound==='discovery'){
+        for(let j=0;j<3;j++){
+          const age=t-.105*j
+          if(age<0)break
+          const phase=Math.PI*2*[659,988,1318][j]*age
+          wave[i]+=.12*(Math.sin(phase)+.22*Math.sin(2.01*phase))*Math.min(1,age*160,(duration-t)*30)*Math.exp(-5*age)
+        }
+        continue
+      }
       const n=Math.random()*2-1
       low+=.062*(n-low)
       mid+=.32*(n-mid)

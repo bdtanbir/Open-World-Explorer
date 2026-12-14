@@ -1,3 +1,5 @@
+import { Discoveries } from './Discoveries'
+import { discoveries } from './finds'
 import { Landmarks } from '../landmarks/Landmarks'
 import { sites, sheltered } from '../landmarks/sites'
 import { Targets } from '../interaction/targets'
@@ -23,6 +25,7 @@ const starts: Record<string, [number,number]> = {
 }
 
 for(const {id,x,z,approach} of sites)starts[id]=[x+approach[0],z+approach[1]]
+for(const {id,x,z} of discoveries)starts[id]=[x-(id==='crystal' ? .62 : .95),z+4]
 
 // Development-only fixed viewpoints for visual regression captures.
 const views = {
@@ -113,6 +116,7 @@ export function Island() {
     <Lighting atmosphere={atmosphere} focus={survey?.[0]} />
     <mesh geometry={terrain.geometry} material={materials.ground} castShadow receiveShadow />
     <primitive object={landscape.group} />
+    <Discoveries height={terrain.height} targets={targets} />
     <Landmarks height={terrain.height} rock={materials.rock} targets={targets} atmosphere={atmosphere} focus={survey?.[0]} />
     <Water walker={walker} atmosphere={atmosphere} positions={terrain.positions} indices={terrain.indices} />
     <RigidBody type="fixed" colliders={false}>

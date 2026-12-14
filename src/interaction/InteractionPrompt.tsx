@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react'
-import { usePrompt } from './useInteractions'
+import { useDiscovery, usePrompt } from './useInteractions'
 import './prompt.css'
 
 export function InteractionPrompt(){
   const prompt=usePrompt()
+  const discovery=useDiscovery()
+  useEffect(()=>{
+    if(!discovery.name)return
+    const timer=setTimeout(()=>useDiscovery.setState({name:'',message:''}),3600)
+    return ()=>clearTimeout(timer)
+  },[discovery])
   const [last,setLast]=useState(prompt)
   useEffect(()=>{
     if(prompt.target){
@@ -15,6 +21,11 @@ export function InteractionPrompt(){
   },[prompt])
   const {target,message}=prompt.target?prompt:last
   return <>
+    {discovery.name && <div className="discovery" role="status" key={discovery.name}>
+      <div className="interaction-label">✦ New discovery</div>
+      <strong>{discovery.name}</strong>
+      <div className="interaction-note">{discovery.message}</div>
+    </div>}
     <div id="target-marker" aria-hidden="true" className={prompt.target?'focused':''}>
       <i key={message} />
     </div>

@@ -96,3 +96,31 @@
   .interaction, #target-marker {transition:none}
   .interaction-card, #target-marker.focused i {animation:none}
 }
+
+.discovery {
+  position:absolute;
+  pointer-events:none;
+  top:max(16%,84px);
+  left:50%;
+  transform:translateX(-50%);
+  width:max-content;
+  max-width:min(340px,80vw);
+  text-align:center;
+  padding:12px 22px;
+  background:linear-gradient(115deg,#0b2427f7,#153335ed);
+  color:#fff5d9;
+  border:1px solid #ead393a6;
+  box-shadow:0 6px 24px #07171950;
+  border-radius:13px;
+  font:600 20px/1.4 system-ui,sans-serif;
+}
+@media(prefers-reduced-motion:no-preference){
+  .discovery { animation:discover 3.6s both }
+  @keyframes discover {
+    0%,100% {opacity:0;translate:0 -8px}
+    9%,90% {opacity:1;translate:0}
+  }
+}
+@media(max-width:849px){
+  .discovery {top:auto;bottom:12%}
+}

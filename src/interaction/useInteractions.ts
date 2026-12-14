@@ -11,6 +11,8 @@ interface Prompt {
 }
 export const usePrompt = create<Prompt>(()=>({target:null,message:''}))
 
+export const useDiscovery=create<{name:string,message:string}>(()=>({name:'',message:''}))
+
 export function useInteractions(targets?:Targets) {
   const {world}=useRapier()
   const state=useMemo(()=>({
@@ -52,6 +54,7 @@ export function useInteractions(targets?:Targets) {
   return (player:RapierRigidBody, position:Vector3, camera:Camera, eligible:boolean, audio:Foley)=>{
     if(!targets)return
     const now=performance.now()
+    const previous=state.active
     const request=state.request
     state.request=null
     // Check again on the action frame. Never transfer a press to a new target.
@@ -71,6 +74,13 @@ export function useInteractions(targets?:Targets) {
       state.until=now+3200
       const result=target.activate()
       audio.interact(result.sound)
+      if(result.sound==='discovery'){
+        state.active=null
+        state.until=0
+        usePrompt.setState({target:null,message:''})
+        useDiscovery.setState({name:target.name,message:result.message})
+        return
+      }
       usePrompt.setState({message:result.message})
     }else if(state.until && now>=state.until){
       state.until=0
@@ -83,7 +93,7 @@ export function useInteractions(targets?:Targets) {
       const p=state.point.copy(target.anchor).project(camera)
       // Leave the avatar clear. A dead band around centre avoids repeated swaps.
       const side=p.x<0?'right':'left'
-      if(Math.abs(p.x)>.18 && marker.dataset.side!==side)marker.dataset.side=side
+      if((previous!==target || Math.abs(p.x)>.18) && marker.dataset.side!==side)marker.dataset.side=side
       marker.style.left=(50+50*p.x)+'%'
       marker.style.top=(50-50*p.y)+'%'
     }
