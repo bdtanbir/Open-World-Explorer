@@ -49,6 +49,7 @@ export function useControls() {
     window.addEventListener('keydown', down, { signal })
     window.addEventListener('keyup', up, { signal })
     window.addEventListener('blur', reset, { signal })
+    window.addEventListener('map-open', reset, { signal })
     window.addEventListener('journal-open', reset, { signal })
     document.addEventListener('visibilitychange', reset, { signal })
     canvas.addEventListener('pointerdown', start, { signal })

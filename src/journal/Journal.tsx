@@ -62,6 +62,7 @@ export const Journal=memo(function Journal(){
   useEffect(()=>{
     function shortcut(event:KeyboardEvent){
       if(event.code!=='KeyJ'||event.repeat||event.metaKey||event.ctrlKey||event.altKey||event.isComposing)return
+      if(!dialog.current?.open && document.querySelector('dialog[open]'))return
       event.preventDefault()
       toggle()
     }

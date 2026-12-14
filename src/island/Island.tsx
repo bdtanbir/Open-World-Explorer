@@ -1,3 +1,4 @@
+import {useMapSource} from '../map/source'
 import { Discoveries } from './Discoveries'
 import { discoveries } from './finds'
 import { Landmarks } from '../landmarks/Landmarks'
@@ -109,6 +110,14 @@ export function Island() {
   useFrame(({camera},dt) => {
     if (!survey) landscape.update(camera.position,dt)
   })
+  useEffect(()=>{
+    if(survey)return
+    useMapSource.setState({source:{
+      positions:terrain.positions,extent,solids:landscape.solids,
+      biome:terrain.geometry.attributes.biome.array as Float32Array,
+    }})
+    return ()=>useMapSource.setState({source:undefined})
+  },[terrain,landscape,survey])
   const [x,z] = survey ? starts.forest : site && Object.hasOwn(starts,site) ? starts[site] : starts.river
   return <>
     {survey && <Survey view={survey} landscape={landscape} />}
