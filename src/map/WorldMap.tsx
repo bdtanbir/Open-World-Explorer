@@ -3,6 +3,9 @@ import {useMapSource} from './source'
 import {viewport} from './viewport'
 import './map.css'
 
+// Only deliberate movement keys pass through to the existing game controls.
+const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'])
+
 export const WorldMap=memo(function WorldMap(){
   const source=useMapSource(s=>s.source)
   const dialog=useRef<HTMLDialogElement>(null)
@@ -32,6 +35,7 @@ export const WorldMap=memo(function WorldMap(){
     const panel=dialog.current!
     if(panel.open){
       setOpen(false)
+      window.dispatchEvent(new Event('map-close'))
       panel.close()
       return
     }
@@ -64,8 +68,16 @@ export const WorldMap=memo(function WorldMap(){
         <path d="M2 5 9 2l6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17"/>
       </svg>Map <kbd>M</kbd>
     </button>
-    <dialog ref={dialog} className="chart" aria-labelledby="chart-title" onCancel={e=>{e.preventDefault();toggle()}} onKeyDown={e=>e.stopPropagation()}>
-      <div className="chart-surface"/>
+    <dialog ref={dialog} className="chart" aria-labelledby="chart-title" onCancel={e=>{e.preventDefault();toggle()}} onKeyDown={e=>{if(status || !movement.has(e.code))e.stopPropagation()}}>
+      <div className="chart-surface">
+        <svg className="chart-player" role="img" aria-label="Your position and facing direction" viewBox="-24 -24 48 48">
+          <circle r="18" fill="#10383f" stroke="#fff2bf" strokeWidth="1.6"/>
+          <circle r="15" fill="none" stroke="#d5ad67" strokeWidth=".8"/>
+          <path d="M0-22 11 11 0 6-11 11Z" fill="#fff8d5" stroke="#092d33" strokeWidth="3" strokeLinejoin="round"/>
+          <path d="M0-22 11 11 0 6Z" fill="#e6ae51"/>
+          <path d="M0-22 11 11 0 6-11 11Z" fill="none" stroke="#fff4cb" strokeLinejoin="round"/>
+        </svg>
+      </div>
       <div className="chart-frame"/>
       <div className="chart-title">
         <div>Island chart</div>
@@ -78,7 +90,7 @@ export const WorldMap=memo(function WorldMap(){
       {status?<span role="status">{status}</span>:<>
         <div className="chart-north">N<svg viewBox="0 0 30 48" aria-hidden="true"><path d="M15 3 3 43l12-9 12 9Z" fill="none" stroke="currentColor"/><path d="M15 3 3 43l12-9Z" fill="currentColor"/></svg></div>
         <div className="chart-scale"/>
-        <div className="chart-help">Drag to pan <i>◆</i> Scroll to zoom <i>◆</i> Esc to close</div>
+        <div className="chart-help">WASD to move <i>◆</i> Drag to pan <i>◆</i> Scroll to zoom</div>
         <div className="chart-controls">
           <button data-out aria-label="Zoom out" title="Zoom out (−)">−</button>
           <span className="chart-level"/>

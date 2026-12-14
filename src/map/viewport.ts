@@ -1,4 +1,7 @@
+import {bindPlayer} from './player'
+
 export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,extent:number){
+  const player=bindPlayer(panel.querySelector<SVGSVGElement>('.chart-player')!,extent)
   const controller=new AbortController()
   const {signal}=controller
   const scale=panel.querySelector<HTMLElement>('.chart-scale')!
@@ -16,7 +19,9 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,extent
       frame=requestAnimationFrame(draw)
     else {x=tx;y=ty;zoom=target}
     const size=base*zoom
-    canvas.style.transform='translate3d('+(x-size/2)+'px,'+(y-size/2)+'px,0) scale('+size/canvas.width+')'
+    const left=x-size/2,top=y-size/2
+    canvas.style.transform='translate3d('+left+'px,'+top+'px,0) scale('+size/canvas.width+')'
+    player.view(left,top,size)
     if(size===lastSize)return
     lastSize=size
     const ppm=size/(extent*2)
@@ -83,7 +88,6 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,extent
     if(!pointers.size)panel.classList.remove('dragging')
   },{signal})
   panel.addEventListener('keydown',e=>{
-    e.stopPropagation()
     if(e.metaKey||e.ctrlKey||e.altKey)return
     switch(e.key){
       case '+':case '=':magnify(1.35);break
@@ -102,6 +106,7 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,extent
   panel.querySelector('[data-out]')!.addEventListener('click',()=>magnify(1/1.35),{signal})
   panel.querySelector('[data-fit]')!.addEventListener('click',reset,{signal})
   return ()=>{
+    player.dispose()
     controller.abort()
     observer.disconnect()
     cancelAnimationFrame(frame)

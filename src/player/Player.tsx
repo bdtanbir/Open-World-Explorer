@@ -1,3 +1,4 @@
+import {trackPlayer} from '../map/player'
 import { useEffect, useMemo, useRef } from 'react'
 import { Group, MathUtils, Vector3, type Vector4 } from 'three'
 import { useFrame } from '@react-three/fiber'
@@ -115,6 +116,7 @@ export function Player({ spawn = [0,0.92,0], waterLevel, wake, swimmingAt, surfa
   useFrame(({ camera, gl }, dt) => {
     if (!anchor.current || !body.current) return
     const pos = anchor.current.getWorldPosition(motion.position)
+    trackPlayer?.(pos.x,pos.z,character.animator.heading)
     if (wake) {
       const strength = pos.y < .91+(waterLevel ?? 0) ? Math.min(1,motion.speed/2) : 0
       wake.set(pos.x,pos.y,pos.z,MathUtils.damp(wake.w,strength,6,dt))
