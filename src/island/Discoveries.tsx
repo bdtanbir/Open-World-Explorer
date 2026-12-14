@@ -61,7 +61,6 @@ function Model({id}:{id:Find['id']}){
 interface Props {height:(x:number,z:number)=>number, targets:Targets}
 function Pickup({item,height,targets}:Props & {item:Find}){
   const {x,z,id,name,note}=item
-  const key='island.discovery.'+id
   const low=id==='book' || id==='sun'
   const anchor=useMemo(()=>new Vector3(x,height(x,z)+(low ? .39 : .64),z),[height,x,z,low])
   const group=useRef<Group>(null!)
@@ -74,19 +73,16 @@ function Pickup({item,height,targets}:Props & {item:Find}){
     width:id==='crystal' ? .245 : .29,
   })
   useEffect(()=>{
-    try { if(localStorage.getItem(key)==='1')record(id) } catch { /* session only */ }
-    if(collected())return
     pickup.current.object=group.current
     return targets.registerPoint({
       pickup:pickup.current,
       name,action:'Collect',anchor,range:id==='crystal' ? 1.3 : 2.35,available:()=>!collected(),
       activate:()=>{
         record(id)
-        try { localStorage.setItem(key,'1') } catch { /* session only */ }
         return {message:note,sound:'discovery'}
       },
     })
-  },[targets,anchor,key,name,note])
+  },[targets,anchor,id,name,note])
   useFrame(({camera,clock})=>{
     const g=group.current
     sparks.current.visible=!pickup.current.busy

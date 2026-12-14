@@ -1,7 +1,7 @@
 import {memo,useEffect,useRef,useState} from 'react'
 import {sites} from '../landmarks/sites'
 import {discoveries} from '../island/finds'
-import {useProgress} from './progress'
+import {resetProgress,useProgress} from './progress'
 import './journal.css'
 
 const notes=discoveries.filter(item=>item.id==='book')
@@ -44,6 +44,7 @@ export const Journal=memo(function Journal(){
   const dialog=useRef<HTMLDialogElement>(null)
   const [section,setSection]=useState<Section>('Landmarks')
   const found=useProgress(s=>s.found)
+  const warning=useProgress(s=>s.warning)
   const count=(key:Section)=>sections[key].filter(entry=>found.has(entry.id)).length
   // Notes are also collectibles. Count each find once in the overall percentage.
   const total=sites.length+discoveries.length
@@ -107,6 +108,10 @@ export const Journal=memo(function Journal(){
         </ul>
         <div className="field-bottom">
           <span>Notes count toward collectibles.</span>
+          {warning && <span role="status">{warning}</span>}
+          <button onClick={()=>{
+            if(window.confirm('Reset all exploration progress on this device? All discoveries, collectibles and notes will be cleared. This cannot be undone.'))resetProgress()
+          }}>Reset progress</button>
           <button onClick={toggle}>Return to island <kbd>Esc</kbd></button>
         </div>
       </div>

@@ -1,13 +1,57 @@
 import {create} from 'zustand'
-import type {Site} from '../landmarks/sites'
-import type {discoveries} from '../island/finds'
+import {sites} from '../landmarks/sites'
+import {discoveries} from '../island/finds'
 
-type Entry=Site['id'] | typeof discoveries[number]['id']
+const entries=[...sites,...discoveries]
+type Entry=typeof entries[number]['id']
+const key='island.progress.v1'
+const legacyKey=(id:string)=>'island.discovery.'+id
 
-// One shared record for world visibility, pickup eligibility and journal totals.
-// Existing pickup storage remains owned by the island. Visits live in memory.
-export const useProgress=create<{found:ReadonlySet<Entry>}>(()=>({found:new Set()}))
+function load(){
+  const found=new Set<Entry>()
+  try {
+    const raw=localStorage.getItem(key)
+    if(raw!==null){
+      let ids:unknown
+      try { ids=JSON.parse(raw) } catch { /* Fall back to older pickup records. */ }
+      if(Array.isArray(ids)){
+        for(const {id} of entries)if(ids.includes(id))found.add(id)
+        return {found,readFailed:false}
+      }
+    }
+    for(const {id} of discoveries)if(localStorage.getItem(legacyKey(id))==='1')found.add(id)
+    return {found,readFailed:false}
+  } catch {
+    // Never overwrite a save we couldn't read with a partial session.
+    return {found,readFailed:true}
+  }
+}
+
+type Progress={found:ReadonlySet<Entry>,readFailed:boolean,warning:string}
+export const useProgress=create<Progress>(()=>{
+  const initial=load()
+  return {...initial,warning:initial.readFailed?'Storage unavailable. Progress is session only.':''}
+})
 
 export function record(id:Entry){
-  useProgress.setState(state=>state.found.has(id) ? state : {found:new Set(state.found).add(id)})
+  const state=useProgress.getState()
+  if(state.found.has(id))return
+  const found=new Set(state.found).add(id)
+  if(state.readFailed)return useProgress.setState({found})
+  try {
+    localStorage.setItem(key,JSON.stringify([...found]))
+  } catch {
+    return useProgress.setState({found,warning:'Could not save new progress on this device.'})
+  }
+  useProgress.setState({found,warning:''})
+}
+
+export function resetProgress(){
+  try {
+    for(const {id} of discoveries)localStorage.removeItem(legacyKey(id))
+    localStorage.removeItem(key)
+  } catch {
+    return useProgress.setState({warning:'Could not clear saved progress. Check browser storage and try again.'})
+  }
+  useProgress.setState({found:new Set(),readFailed:false,warning:''})
 }

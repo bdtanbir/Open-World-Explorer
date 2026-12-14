@@ -1,0 +1,123 @@
+import {test,expect,type Page} from '@playwright/test'
+
+const key='island.progress.v1'
+async function ready(page:Page){
+  await expect(page.locator('canvas')).toHaveAttribute('data-motion',/"grounded":true/,{timeout:25000})
+}
+async function approach(page:Page,name:string){
+  await page.keyboard.down('w')
+  try {
+    await expect(page.locator('.interaction[data-active=true]')).toContainText(name)
+  } finally { await page.keyboard.up('w') }
+}
+
+test('restore the gate and a collected note, cancel and confirm reset',async({page})=>{
+  test.setTimeout(120000)
+  await page.goto('/?site=gate')
+  await ready(page)
+  await page.keyboard.press('j')
+  const journal=page.getByRole('dialog')
+  await expect(journal.locator('[data-seen=true]')).toContainText('Gate of the Long Sun')
+  await page.screenshot({path:'screenshots/97-gate.png'})
+  // Reload away from the gate so arrival cannot recreate the discovery.
+  await page.evaluate(()=>history.replaceState(null,'','/?site=book'))
+  await page.reload()
+  await ready(page)
+  await approach(page,'Surveyor')
+  await page.keyboard.press('e')
+  await expect(page.locator('.discovery')).toContainText('Follow the ridge')
+  await page.screenshot({path:'screenshots/97-pickup.png'})
+  await page.keyboard.press('j')
+  const notes=journal.getByRole('button',{name:/Notes/})
+  await notes.click()
+  await expect(journal).toContainText('18% explored')
+  await page.screenshot({path:'screenshots/97-saved.png'})
+  await page.reload()
+  await ready(page)
+  await page.keyboard.down('w')
+  await page.waitForTimeout(1200)
+  await page.keyboard.up('w')
+  await expect(page.locator('.interaction[data-active=true]').filter({hasText:'Surveyor'})).toHaveCount(0)
+  await page.keyboard.press('j')
+  await expect(journal.locator('[data-seen=true]')).toContainText('Gate of the Long Sun')
+  await expect(journal).toContainText('2 of 11 discoveries')
+  await expect(journal.getByRole('button',{name:/Collectibles/})).toContainText('1 / 5')
+  await expect(notes).toContainText('1 / 1')
+  await notes.click()
+  await expect(journal.locator('[data-seen=true]')).toContainText('Follow the ridge')
+  await page.screenshot({path:'screenshots/97-restored.png'})
+  const reset=journal.getByText('Reset progress')
+  page.once('dialog',d=>d.dismiss())
+  await reset.click()
+  await expect(journal).toContainText('18% explored')
+  page.once('dialog',d=>d.accept())
+  await reset.click()
+  await expect(journal).toContainText('0 of 11 discoveries')
+  await page.reload()
+  await ready(page)
+  await page.keyboard.press('j')
+  await expect(journal).toContainText('0 of 11 discoveries')
+  await page.keyboard.press('Escape')
+  await approach(page,'Surveyor')
+})
+
+test('ignore corrupt data, recover legacy pickups and deduplicate valid IDs',async({page})=>{
+  await page.addInitScript(key=>{
+    localStorage.setItem('island.discovery.sun','1')
+    localStorage.setItem(key,location.hash ? '["book","book","removed",null]' : '{')
+  },key)
+  await page.goto('/?site=book')
+  await ready(page)
+  await page.keyboard.press('j')
+  const journal=page.getByRole('dialog')
+  await journal.getByRole('button',{name:/Collectibles/}).click()
+  await expect(journal.locator('[data-seen=true]')).toContainText('Sunkeeper')
+  await page.evaluate(()=>location.hash='duplicates')
+  await page.reload()
+  await ready(page)
+  await page.keyboard.press('j')
+  await expect(journal).toContainText('1 of 11 discoveries')
+  await expect(journal.getByRole('button',{name:/Notes/})).toContainText('1 / 1')
+})
+
+for(const method of ['getItem','setItem'] as const)test('session progress survives failed '+method,async({page})=>{
+  await page.addInitScript(method=>{
+    Storage.prototype[method]=()=>{throw new Error('Storage unavailable')}
+  },method)
+  await page.goto('/?site=gate')
+  await ready(page)
+  await page.keyboard.press('j')
+  const journal=page.getByRole('dialog')
+  await expect(journal).toContainText('1 of 11 discoveries')
+  await expect(journal.getByRole('status')).toBeVisible()
+})
+
+test('reach reset in a long journal and clear legacy progress',async({page})=>{
+  await page.goto('/?site=book')
+  await page.evaluate(()=>localStorage.setItem('island.discovery.book','1'))
+  await page.reload()
+  await ready(page)
+  const journal=page.getByRole('dialog')
+  const reset=journal.getByText('Reset progress')
+  const close=journal.getByRole('button',{name:'Close journal'})
+  for(const [width,height] of [[360,740],[740,350]]){
+    await page.setViewportSize({width,height})
+    await page.keyboard.press('j')
+    await expect(close).toBeFocused()
+    await journal.locator('h2').first().evaluate(el=>el.textContent='Long landmark name '.repeat(8)+'X'.repeat(150))
+    expect(await journal.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true)
+    await page.mouse.move(width/2,height/2)
+    await page.mouse.wheel(0,3000)
+    await expect(reset).toBeInViewport({ratio:1})
+    await expect(journal.getByText(/Return to island/)).toBeInViewport({ratio:1})
+    page.once('dialog',d=>width===360?d.dismiss():d.accept())
+    await reset.click()
+    await expect(journal).toContainText(width===360?'1 of 11':'0 of 11')
+    await page.mouse.wheel(0,-3000)
+    await expect(close).toBeInViewport({ratio:1})
+    await page.keyboard.press('Escape')
+    await expect(journal).not.toBeVisible()
+  }
+  expect(await page.evaluate(()=>localStorage.getItem('island.discovery.book'))).toBeNull()
+  await approach(page,'Surveyor')
+})
