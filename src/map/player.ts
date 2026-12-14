@@ -2,8 +2,19 @@ import {project} from './coordinates'
 
 type Track=(x:number,z:number,heading:number)=>void
 
-// The island has one player and one map. Subscribe only while the chart is open.
-export let trackPlayer:Track|undefined
+// The island has one player and one map. Position the arrow only while the chart is open.
+let updateArrow:Track|undefined
+let visit:((x:number,z:number)=>void)|undefined
+
+export function observeExploration(callback:typeof visit){
+  visit=callback
+  return ()=>{visit=undefined}
+}
+
+export const trackPlayer:Track=(x,z,heading)=>{
+  visit?.(x,z)
+  updateArrow?.(x,z,heading)
+}
 
 export function bindPlayer(marker:SVGSVGElement,extent:number,onPosition:(x:number,y:number,viewChanged:boolean)=>void){
   let left=0,top=0,size=0
@@ -16,7 +27,7 @@ export function bindPlayer(marker:SVGSVGElement,extent:number,onPosition:(x:numb
     // Three rotates about +Y, while positive screen angles turn clockwise.
     marker.style.transform='translate('+x+'px,'+y+'px) rotate('+(-lastHeading)+'rad)'
   }
-  trackPlayer=(x,z,heading)=>{
+  updateArrow=(x,z,heading)=>{
     if(lastX===x && lastZ===z && lastHeading===heading)return
     if(lastX!==x || lastZ!==z)point=project(x,z,extent)
     lastX=x;lastZ=z;lastHeading=heading
@@ -28,7 +39,7 @@ export function bindPlayer(marker:SVGSVGElement,extent:number,onPosition:(x:numb
       place(true)
     },
     dispose(){
-      trackPlayer=undefined
+      updateArrow=undefined
       marker.style.removeProperty('transform')
     },
   }

@@ -1,3 +1,4 @@
+import {resolution} from './fog'
 import type {MapSource} from './source'
 import {project} from './coordinates'
 
@@ -137,10 +138,22 @@ function illustrate({positions,biome,extent,solids}:MapSource){
     }
     ctx.restore()
   }
-  return canvas.transferToImageBitmap()
+  // A second wash uses the chart grain but contains no terrain information.
+  const mist=new ImageData(resolution,resolution)
+  for(let y=0;y<resolution;y++)for(let x=0;x<resolution;x++){
+    const p=(y*resolution+x)*4
+    const warp=wash(x/47,y/37)*24
+    const cloud=wash((x+warp)/64,y/48)*62+wash(x/18,(y+warp)/14)*33+
+      wash(x/6,y/5)*19+(random()-.5)*12
+    const fade=clamp(min(x,y,resolution-1-x,resolution-1-y)/54)
+    mist.data[p]=24+(25+cloud)*fade
+    mist.data[p+1]=64+(16+cloud)*fade
+    mist.data[p+2]=76+(15+cloud*.88)*fade
+  }
+  return {bitmap:canvas.transferToImageBitmap(),mist}
 }
 
 self.onmessage=({data}:MessageEvent<MapSource>)=>{
-  const bitmap=illustrate(data)
-  self.postMessage(bitmap,{transfer:[bitmap]})
+  const {bitmap,mist}=illustrate(data)
+  self.postMessage({bitmap,mist},{transfer:[bitmap,mist.data.buffer]})
 }

@@ -1,3 +1,5 @@
+import {Exploration} from './fog'
+import {observeExploration} from './player'
 import {MapMarkers} from './MapMarkers'
 import {memo,useEffect,useRef,useState} from 'react'
 import {useMapSource} from './source'
@@ -16,20 +18,20 @@ export const WorldMap=memo(function WorldMap(){
 
   useEffect(()=>{
     if(!source)return
+    const exploration=new Exploration(source.extent)
+    const stop=observeExploration((x,z)=>exploration.visit(x,z))
     const worker=new Worker(new URL('./terrain.worker.ts',import.meta.url),{type:'module'})
     setStatus('Drawing the island…')
-    worker.onmessage=({data}:MessageEvent<ImageBitmap>)=>{
+    worker.onmessage=({data}:MessageEvent<{bitmap:ImageBitmap,mist:ImageData}>)=>{
       const sheet=canvas.current=document.createElement('canvas')
       sheet.setAttribute('aria-label','North-up relief map of Juniper Isle')
-      sheet.width=data.width;sheet.height=data.height
-      sheet.getContext('2d')!.drawImage(data,0,0)
-      data.close()
+      exploration.attach(sheet,data.bitmap,data.mist)
       worker.terminate()
       setStatus('')
     }
     worker.onerror=()=>setStatus('The map could not be drawn.')
     worker.postMessage(source)
-    return ()=>{worker.terminate();canvas.current=null}
+    return ()=>{stop();exploration.dispose();worker.terminate();canvas.current=null}
   },[source])
 
   function toggle(){
