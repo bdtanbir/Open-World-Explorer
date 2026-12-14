@@ -1,3 +1,4 @@
+import {MapMarkers} from './MapMarkers'
 import {memo,useEffect,useRef,useState} from 'react'
 import {useMapSource} from './source'
 import {viewport} from './viewport'
@@ -70,6 +71,7 @@ export const WorldMap=memo(function WorldMap(){
     </button>
     <dialog ref={dialog} className="chart" aria-labelledby="chart-title" onCancel={e=>{e.preventDefault();toggle()}} onKeyDown={e=>{if(status || !movement.has(e.code))e.stopPropagation()}}>
       <div className="chart-surface">
+        {open && !status && <MapMarkers extent={source.extent}/>}
         <svg className="chart-player" role="img" aria-label="Your position and facing direction" viewBox="-24 -24 48 48">
           <circle r="18" fill="#10383f" stroke="#fff2bf" strokeWidth="1.6"/>
           <circle r="15" fill="none" stroke="#d5ad67" strokeWidth=".8"/>

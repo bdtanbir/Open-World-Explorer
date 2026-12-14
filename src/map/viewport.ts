@@ -1,7 +1,9 @@
+import {bindMarkers} from './markers'
 import {bindPlayer} from './player'
 
 export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,extent:number){
-  const player=bindPlayer(panel.querySelector<SVGSVGElement>('.chart-player')!,extent)
+  const markers=bindMarkers(panel)
+  const player=bindPlayer(panel.querySelector<SVGSVGElement>('.chart-player')!,extent,markers.player)
   const controller=new AbortController()
   const {signal}=controller
   const scale=panel.querySelector<HTMLElement>('.chart-scale')!
@@ -22,6 +24,7 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,extent
     const left=x-size/2,top=y-size/2
     canvas.style.transform='translate3d('+left+'px,'+top+'px,0) scale('+size/canvas.width+')'
     player.view(left,top,size)
+    markers.view(left,top,size,width,height)
     if(size===lastSize)return
     lastSize=size
     const ppm=size/(extent*2)
@@ -57,6 +60,7 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,extent
     update()
   }
   const observer=new ResizeObserver(resize)
+  panel.addEventListener('markers-change',markers.layout,{signal})
   observer.observe(panel)
   resize()
   panel.addEventListener('wheel',e=>{
@@ -64,7 +68,7 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,extent
     magnify(Math.exp(-e.deltaY*(e.deltaMode===0?.0016:.035)),e.clientX-width/2,e.clientY-height/2)
   },{signal,passive:false})
   panel.addEventListener('pointerdown',e=>{
-    if(e.button!==0 || (e.target as Element).closest('button') || pointers.size>=2)return
+    if(e.button!==0 || (e.target as Element).closest('button,.chart-key') || pointers.size>=2)return
     panel.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
     panel.classList.add('dragging')
