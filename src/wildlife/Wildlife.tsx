@@ -1,3 +1,4 @@
+import { useRuntime } from '../runtime'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DeerAsset, deerHerd } from './rendering'
 import { useRapier } from '@react-three/rapier'
@@ -39,7 +40,7 @@ export function Wildlife({height,solids,player}:Props) {
             return !!center && (center.x!==0 || center.z!==0)
           })
       },
-    })
+    },()=>useRuntime.getState().minute/60)
     const frustum=new Frustum(), matrix=new Matrix4(), bounds=new Sphere()
     bounds.radius=2
     const visible=(p:Point)=>{

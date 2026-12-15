@@ -1,3 +1,4 @@
+import { DeerRoutine } from './routine'
 import { GroundMotion, type GroundWorld } from './movement'
 import { starts } from '../island/starts'
 import { discoveries } from '../island/finds'
@@ -15,6 +16,7 @@ export type Territory = Location & { id:string, species:Resident, radius:number,
 export interface Individual extends Animal {
   species: Resident
   motion?: GroundMotion
+  routine?: DeerRoutine
   home: Territory
 }
 
@@ -155,7 +157,7 @@ export class Population {
   private initialized=false
   private disposed=false
 
-  constructor(private manager:WildlifeSimulation,readonly residents:readonly Individual[],world?:GroundWorld) {
+  constructor(private manager:WildlifeSimulation,readonly residents:readonly Individual[],world?:GroundWorld, hour=()=>14) {
     const neighbors:typeof this.nearby=[]
     for (const animal of residents) {
       const item={...animal.position,animal}
@@ -175,6 +177,11 @@ export class Population {
         }
         return false
       },()=>this.grid.move(item,animal.position))
+      if(species==='deer'){
+        const routine=new DeerRoutine(animal,animal.motion,world,wildlifeRandom(seed^0xabcde))
+        animal.routine=routine
+        animal.update=(dt,_,tier)=>{ if(tier!=='dormant') routine.update(dt,hour()) }
+      }
     }
   }
 
@@ -203,6 +210,12 @@ export class Population {
     this.disposed=true
     for (const remove of this.active.values()) remove()
     this.active.clear()
-    for (const animal of this.residents) delete animal.motion
+    for (const animal of this.residents) {
+      delete animal.motion
+      if(animal.routine){
+        delete animal.routine
+        delete animal.update
+      }
+    }
   }
 }

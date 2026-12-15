@@ -104,7 +104,7 @@ test('idle breathing and controlled posture changes remain continuous',async()=>
   const chest=root.getObjectByName('Chest')!
   const ear=root.getObjectByName('REar')!
   const p=pose(),last=new Vector3(),next=new Vector3()
-  const poses:Posture[]=['stand','alert','graze','drink','stand','rest','stand']
+  const poses:Posture[]=['stand','alert','graze','drink','stand','rest','sleep','stand']
   const lengths=new Set<number>(), angles=new Set<number>()
   for(const state of poses) {
     for(let i=0;i<140;i++){
@@ -117,6 +117,8 @@ test('idle breathing and controlled posture changes remain continuous',async()=>
       angles.add(ear.rotation.x)
     }
     const muzzle=head.localToWorld(new Vector3(0,-.07,.21)).y
+    if(state==='drink') expect(head.localToWorld(new Vector3(0,-.07,.21)).z).toBeGreaterThan(.7)
+    if(state==='sleep') expect(muzzle).toBeLessThan(.3)
     if(state==='graze'||state==='drink') expect(Math.abs(muzzle)).toBeLessThan(.055)
     if(state==='stand') expect(muzzle).toBeGreaterThan(.75)
     if(state==='rest') expect(muzzle).toBeLessThan(.58)

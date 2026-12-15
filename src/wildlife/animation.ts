@@ -3,7 +3,7 @@ import type { GroundMotion } from './movement'
 
 export type GroundPose = GroundMotion['pose']
 export type Height = (x:number,z:number)=>number
-export type Posture = 'stand'|'alert'|'graze'|'drink'|'rest'
+export type Posture = 'stand'|'alert'|'graze'|'drink'|'rest'|'sleep'
 const {sin,cos,PI,hypot}=Math
 const {clamp,damp,lerp,smoothstep}=MathUtils
 const tau=PI*2
@@ -156,6 +156,7 @@ export class DeerAnimator {
   private turn=0
   private trot=0
   private run=0
+  private sleep=0
   private rest=0
   private lower=0
   private alert=0
@@ -185,7 +186,8 @@ export class DeerAnimator {
     this.turn=damp(this.turn,clamp(yaw/Math.max(dt,.001),-2,2),9,dt)
     this.trot=damp(this.trot,smoothstep(p.speed,1.1,1.65),7,dt)
     this.run=damp(this.run,smoothstep(p.speed,2.1,3.4),6,dt)
-    this.rest=damp(this.rest,posture==='rest'?1:0,3,dt)
+    this.sleep=damp(this.sleep,posture==='sleep'?1:0,2,dt)
+    this.rest=damp(this.rest,posture==='rest'||posture==='sleep'?1:0,3,dt)
     this.lower=damp(this.lower,posture==='graze'||posture==='drink'?1:0,3.2,dt)
     this.drinking=damp(this.drinking,posture==='drink'?1:0,4,dt)
     this.alert=damp(this.alert,posture==='alert'?1:0,5,dt)
@@ -196,16 +198,18 @@ export class DeerAnimator {
     const breath=sin(t*2.38+.28*sin(t*.84))
     this.root.position.set(p.x,p.y,p.z)
     this.root.rotation.y=p.heading
-    this.spine.position.y=.62+moving*bounce-.397*this.rest-.12*this.lower
-    this.spine.rotation.set(-clamp(p.pitch,-.36,.36)+.045*this.run*sin(gait)+.19*this.lower,
+    // Shift weight onto bent forelegs and reach over the bank.
+    this.spine.position.z=.145*this.drinking
+    this.spine.position.y=.62+moving*bounce-.397*this.rest-.12*this.lower-(.102+clamp(p.y,0,.2)/this.root.scale.x)*this.drinking
+    this.spine.rotation.set(-clamp(p.pitch,-.36,.36)*(1-this.drinking)+.045*this.run*sin(gait)+.19*this.lower,
       .025*sin(gait)*moving,clamp(p.roll,-.28,.28)-this.turn*.032,'YXZ')
     this.chest.scale.x=1+.018*breath
     this.chest.rotation.x=.009*breath
-    this.neck.rotation.set(.038*sin(gait*2)*moving+.025*breath+1.93*this.lower+.36*this.run-.18*this.alert,
-      .14*this.turn+.084*sin(t*.91),0,'YXZ')
-    this.head.rotation.set(-.02*breath+.048*sin(t*1.27)-1.11*this.lower-.24*this.run+.1*this.alert+.075*this.drinking,
+    this.neck.rotation.set(.038*sin(gait*2)*moving+.025*breath+1.93*this.lower-.32*this.drinking+.63*this.sleep+.36*this.run-.18*this.alert,
+      1.48*this.sleep+.14*this.turn+.084*sin(t*.91),0,'YXZ')
+    this.head.rotation.set(-.02*breath+.048*sin(t*1.27)-1.11*this.lower+.38*this.sleep-.24*this.run+.1*this.alert+.075*this.drinking,
       .165*sin(.74*t)+.068*sin(1.43*t)+this.turn*.1,.045*sin(.91*t))
-    this.jaw.rotation.x=.055*this.lower*(1+sin(t*6))
+    this.jaw.rotation.x=.055*this.lower*(1+lerp(sin(t*6+.6*sin(t*1.7)),sin(t*4),this.drinking))
     for(let i=0;i<2;i++){
       const flick=Math.max(0,sin(t*(i?2.6:2.1)+i*2))**24
       this.ears[i].rotation.set(.1*sin(t*1.8+i)-flick*.36,(i?1:-1)*(.18*sin(t+i)+.45*flick),

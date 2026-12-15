@@ -42,6 +42,11 @@ export class GroundMotion {
   private blocked=false
   private readonly safe:Location
   recoveries=0
+  private bankApproach=false
+  holding=false
+  get idle() { return !this.target && this.speed===0 }
+  get yaw() { return this.heading }
+  face(yaw:number) { this.desired=yaw }
 
   constructor(animal:Individual,species:GroundSpecies,private world:GroundWorld,
               private random:()=>number,private occupied:(x:number,z:number,r:number)=>boolean,
@@ -60,7 +65,7 @@ export class GroundMotion {
 
   // Core habitat is preferred for endpoints. A short crossing between
   // patches can use adjoining safe ground inside the same home territory.
-  private ground(x:number,z:number,endpoint=false) {
+  private ground(x:number,z:number,endpoint=false,bank=this.bankApproach) {
     const {radius}=this.profile
     const h=this.world.sample(x,z)
     if (!h || !h.suitable || h.excluded || h.y>this.preference.maxHeight ||
@@ -75,13 +80,18 @@ export class GroundMotion {
     const height=this.world.height
     const left=height(x-radius,z), right=height(x+radius,z)
     const back=height(x,z-radius), front=height(x,z+radius)
-    if (Math.min(left,right,back,front)<.08 ||
+    // Keep the entire footprint dry. Allow a smaller margin on the
+    // drinking approach and while stepping back up from the waterline.
+    const atBank=this.profile===groundProfiles.deer && h.shore>14 && (bank || this.position.y<.25)
+    if (Math.min(left,right,back,front)<(atBank ? .008 : .08) ||
         Math.hypot(right-left,front-back)>2*radius*this.preference.maxGrade) return
     return h
   }
 
-  setDestination(point:Location) {
-    if (!this.ground(point.x,point.z,true)) return false
+  setDestination(point:Location,bank=false) {
+    if(bank && (this.profile!==groundProfiles.deer || distanceSq(point,this.home)>this.home.radius**2)) return false
+    if(!this.ground(point.x,point.z,!bank,bank)) return false
+    this.bankApproach=bank
     this.target={x:point.x,z:point.z}
     this.cruise=this.profile.speed*(.72+.28*this.random())
     this.remaining=distance(this.position,point)
@@ -117,10 +127,11 @@ export class GroundMotion {
   }
 
   steer() {
-    if (this.retry>0) return
+    if (this.holding || this.retry>0) return
     if (this.stalled>3) {
       this.recoveries++
       this.target=undefined
+      this.bankApproach=false
       this.stalled=0
       this.blocked=false
       if (distance(this.position,this.safe)>.65) this.setDestination(this.safe)
@@ -151,6 +162,7 @@ export class GroundMotion {
     this.stride=0
     this.retry=Math.max(0,this.retry-dt)
     if (!this.target) {
+      if(this.holding) this.heading+=clamp(wrap(this.desired-this.heading),dt*profile.turn)
       this.speed=0
       return
     }
@@ -162,12 +174,14 @@ export class GroundMotion {
     const turn=wrap(this.desired-this.heading)
     const rate=this.speed<.25 ? profile.turn : Math.min(profile.turn,this.speed/profile.turnRadius)
     this.heading+=clamp(turn,dt*rate)
-    const braking=Math.sqrt(2*profile.acceleration*Math.max(0,gap-.16))
+    const stopDistance=this.bankApproach ? .035 : .16
+    const braking=Math.sqrt(2*profile.acceleration*Math.max(0,gap-stopDistance))
     const wanted=this.blocked ? 0 : Math.min(braking,this.cruise*Math.max(0,Math.cos(turn))**2)
     this.speed+=clamp(wanted-this.speed,profile.acceleration*dt)
-    if (gap<.18 && this.speed<.001) {
+    if (gap<stopDistance+.02 && this.speed<.001) {
       this.speed=0
       this.target=undefined
+      this.bankApproach=false
       this.retry=.15+.45*this.random()
       return
     }
