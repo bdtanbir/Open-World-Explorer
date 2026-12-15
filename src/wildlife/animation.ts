@@ -16,7 +16,7 @@ function joint(root:Object3D,name:string) {
 
 // Three segments, solved from the planted hoof upwards. The cannon follows
 // the swing and the two upper segments bend in the anatomical plane.
-class Leg {
+export class Leg {
   private upper:Bone
   private lower:Bone
   private cannon:Bone
@@ -46,7 +46,7 @@ class Leg {
   readonly contact=new Vector3()
   lift=0
 
-  constructor(private root:Object3D,id:string){
+  constructor(private root:Object3D,id:string,private scale=1,private ankleHeight=.055){
     this.upper=joint(root,id+'Upper')
     this.lower=joint(root,id+'Lower')
     this.cannon=joint(root,id+'Cannon')
@@ -82,12 +82,12 @@ class Leg {
     const travelling=p.speed>.06 || Math.abs(turn)>.12
     // A hoof keeps its world anchor throughout stance. Start swing on the
     // phase wrap, with a reach guard for changes of speed or tight turns.
-    if (!this.initialized || deviation>.75) {
+    if (!this.initialized || deviation>.75*this.scale) {
       this.planted.set(x,0,z)
       this.initialized=true
       this.swinging=false
     } else if (!this.swinging && ((travelling && cycle<this.previousCycle-.5) ||
-        deviation>(travelling?.28:.055))) {
+        deviation>this.scale*(travelling?.28:.055))) {
       this.swinging=true
       this.start.copy(this.planted)
       this.progress=0
@@ -98,13 +98,13 @@ class Leg {
       const duration=clamp(swing*stride/Math.max(.8,p.speed+Math.abs(turn)*.26),.115,.38)
       this.progress=Math.min(1,this.progress+dt/duration)
       const t=this.progress
-      const lead=Math.min(.235,stride*(1-swing)*.5)*smoothstep(p.speed,.02,.6)
+      const lead=Math.min(.235*this.scale,stride*(1-swing)*.5)*smoothstep(p.speed,.02,.6)
       const yaw=p.heading+turn*.12
       const advance=lead+p.speed*duration*(1-t)
       this.landing.set(x+sin(yaw)*advance+turn*.12*fore*cos(yaw),0,
         z+cos(yaw)*advance-turn*.12*fore*sin(yaw))
       this.planted.lerpVectors(this.start,this.landing,smoothstep(t,0,1))
-      this.lift=sin(t*PI)*(.06+.033*trot+.085*run)
+      this.lift=sin(t*PI)*this.scale*(.06+.033*trot+.085*run)
       if(t>=1)this.swinging=false
     }
     this.contact.copy(this.planted)
@@ -120,11 +120,11 @@ class Leg {
     const across=(height(cx+sz,cz-sx)-height(cx-sz,cz+sx))/.06
     this.sole.setFromUnitVectors(this.offset.set(0,1,0),this.bend.set(-across,1,-forward).normalize())
     this.sole.multiply(this.rotation.setFromAxisAngle(this.offset.set(1,0,0),this.lift*2))
-    ankle.add(this.offset.set(0,.055,0).applyQuaternion(this.sole))
+    ankle.add(this.offset.set(0,this.ankleHeight,0).applyQuaternion(this.sole))
     // Fold the lower legs under the belly during a controlled rest pose.
-    ankle.z=lerp(ankle.z,this.front?.06:-.11,rest)
-    const trail=clamp((ankle.z-this.rest.z)*.62,-.12,.12)
-    const dz=lerp(this.c.z+trail,this.front?-.17:.17,rest)
+    ankle.z=lerp(ankle.z,this.scale*(this.front?.06:-.11),rest)
+    const trail=clamp((ankle.z-this.rest.z)*.62,-.12*this.scale,.12*this.scale)
+    const dz=lerp(this.c.z+trail,this.scale*(this.front?-.17:.17),rest)
     wrist.set(ankle.x,ankle.y+Math.sqrt(Math.max(.001,this.c.lengthSq()-dz*dz)),ankle.z-dz)
     const d=hip.distanceTo(wrist)
     const along=clamp((d*d+this.a.lengthSq()-this.b.lengthSq())/(2*d),0,d)

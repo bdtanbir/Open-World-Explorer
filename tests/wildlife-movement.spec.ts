@@ -265,3 +265,22 @@ test('a clear approach accelerates and brakes to a stop within the configured ra
   expect(motion.pose.x).toBeCloseTo(46,0)
   expect(change).toBeLessThanOrEqual(groundProfiles.deer.acceleration*.05+1e-6)
 })
+
+test('optional destination speed bounds cruising and leaves default routes unchanged',()=>{
+  for(const speed of [.49,2.15,undefined]){
+    const {motion,frame}=fixture()
+    const goal={x:49,z:130}
+    for(const bad of [0,-1,Infinity,NaN])expect(motion.setDestination(goal,false,bad)).toBe(false)
+    expect(motion.setDestination(goal,false,speed)).toBe(true)
+    let peak=0
+    for(let i=0;i<80;i++){
+      frame()
+      peak=Math.max(peak,motion.pose.speed)
+    }
+    if(speed)expect(peak).toBeCloseTo(speed,5)
+    else {
+      expect(peak).toBeGreaterThanOrEqual(.72*groundProfiles.deer.speed)
+      expect(peak).toBeLessThanOrEqual(groundProfiles.deer.speed)
+    }
+  }
+})

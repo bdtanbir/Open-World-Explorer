@@ -95,13 +95,14 @@ export class GroundMotion {
     return h
   }
 
-  setDestination(point:Location,bank=false) {
+  setDestination(point:Location,bank=false,speed?:number) {
+    if(speed!==undefined && (!Number.isFinite(speed) || speed<=0))return false
     if(this.hop)return false
     if(bank && (this.profile!==groundProfiles.deer || distanceSq(point,this.home)>this.home.radius**2)) return false
     if(!this.ground(point.x,point.z,!bank,bank)) return false
     this.bankApproach=bank
     this.target={x:point.x,z:point.z}
-    this.cruise=this.profile.speed*(.72+.28*this.random())
+    this.cruise=speed??this.profile.speed*(.72+.28*this.random())
     this.remaining=distance(this.position,point)
     this.stalled=0
     this.retry=0

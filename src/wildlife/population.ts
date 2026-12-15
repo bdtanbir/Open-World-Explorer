@@ -1,3 +1,4 @@
+import { FoxBehavior } from './foxBehavior'
 import { RabbitBehavior } from './rabbitBehavior'
 import { DeerResponse } from './response'
 import { DeerRoutine } from './routine'
@@ -18,6 +19,7 @@ export type Territory = Location & { id:string, species:Resident, radius:number,
 export interface Individual extends Animal {
   species: Resident
   motion?: GroundMotion
+  fox?: FoxBehavior
   rabbit?: RabbitBehavior
   routine?: DeerRoutine
   response?: DeerResponse
@@ -182,6 +184,13 @@ export class Population {
         }
         return false
       },()=>this.grid.move(item,animal.position))
+      if(species==='fox'){
+        const fox=new FoxBehavior(animal,world,wildlifeRandom(Math.imul(seed,0x9e3779b1)))
+        animal.fox=fox
+        animal.update=(dt,env,tier)=>{
+          if(tier!=='dormant')fox.update(dt,hour(),env.player)
+        }
+      }
       if(species==='rabbit'){
         const rabbit=new RabbitBehavior(animal,world,wildlifeRandom(Math.imul(seed,0x9e3779b1)),source=>{
           this.grid.nearby(item,6,neighbors)
@@ -252,6 +261,10 @@ export class Population {
     this.active.clear()
     for (const animal of this.residents) {
       delete animal.motion
+      if(animal.fox){
+        delete animal.fox
+        delete animal.update
+      }
       if(animal.rabbit){
         delete animal.rabbit
         delete animal.update

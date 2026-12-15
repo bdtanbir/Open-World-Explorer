@@ -154,7 +154,8 @@ export function createOverlay(canvas:HTMLCanvasElement,population:Population,sam
       ctx.fillStyle=color
       ctx.fillText(animal.species,left+10,top+13)
       ctx.fillStyle='white'
-      if (mode==='motion' && pose) ctx.fillText(pose.speed.toFixed(1)+' m/s',left+70,top+13)
+      if (animal.fox && mode!=='motion') ctx.fillText(animal.fox.state,left+47,top+13)
+      else if (mode==='motion' && pose) ctx.fillText(pose.speed.toFixed(1)+' m/s',left+70,top+13)
       else ctx.fillText(Math.round(Math.hypot(p.x-player.x,p.z-player.z))+' m',left+85,top+13)
     }
   }

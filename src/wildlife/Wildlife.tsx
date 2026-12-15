@@ -1,3 +1,4 @@
+import { FoxAsset,foxGroup } from './foxRendering'
 import { RabbitAsset,rabbitGroup } from './rabbitRendering'
 import { useRuntime } from '../runtime'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -57,6 +58,12 @@ export function Wildlife({height,solids,player}:Props) {
     let elapsed=.25
     let overlay:ReturnType<typeof import('./diagnostics').createOverlay> | undefined
     let disposed=false
+    let foxes:ReturnType<typeof foxGroup> | undefined
+    new GLTFLoader().load('/assets/wildlife/fox.glb',gltf=>{
+      const asset=new FoxAsset(gltf.scene)
+      if(disposed)asset.dispose()
+      else foxes=foxGroup(asset,population,scene,height)
+    })
     let rabbits:ReturnType<typeof rabbitGroup> | undefined
     new GLTFLoader().load('/assets/wildlife/rabbit.glb',gltf=>{
       const asset=new RabbitAsset(gltf.scene)
@@ -82,6 +89,7 @@ export function Wildlife({height,solids,player}:Props) {
         frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
         population.refresh(player.position,visible)
         if (import.meta.env.DEV) {
+          if(foxes) canvas.dataset.foxes=JSON.stringify(foxes.diagnostics())
           if(rabbits) canvas.dataset.rabbits=JSON.stringify(rabbits.diagnostics())
           if(herd) canvas.dataset.deer=JSON.stringify(herd.diagnostics())
           canvas.dataset.wildlife=JSON.stringify({...manager.diagnostics(),total:population.residents.length})
@@ -89,6 +97,7 @@ export function Wildlife({height,solids,player}:Props) {
       }
       manager.advance(dt)
       manager.updateVisuals()
+      foxes?.update(dt,player.position)
       rabbits?.update(dt,player.position)
       herd?.update(dt,player.position)
       overlay?.draw(camera,player.position)
@@ -97,11 +106,13 @@ export function Wildlife({height,solids,player}:Props) {
       disposed=true
       frame.current=null
       overlay?.dispose()
+      foxes?.dispose()
       rabbits?.dispose()
       herd?.dispose()
       population.dispose()
       manager.dispose()
       if (import.meta.env.DEV) {
+        delete canvas.dataset.foxes
         delete canvas.dataset.rabbits
         delete canvas.dataset.deer
         delete canvas.dataset.wildlife
