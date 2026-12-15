@@ -1,6 +1,7 @@
 import {Navigation,bindNavigation} from './Navigation'
 import type {Destination} from './waypoint'
-import {Exploration} from './fog'
+import {restoreMap} from './persistence'
+import {summary,useProgress,type Entry} from '../journal/progress'
 import {observePlayer} from './player'
 import {MapMarkers} from './MapMarkers'
 import {memo,useEffect,useRef,useState} from 'react'
@@ -13,7 +14,10 @@ const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'])
 
 export const WorldMap=memo(function WorldMap(){
   const source=useMapSource(s=>s.source)
-  const destination=useRef<Destination>({})
+  const destination=useRef<Destination|null>(null)
+  const [focus,setFocus]=useState<Entry>()
+  const found=useProgress(s=>s.found)
+  const warning=useProgress(s=>s.warning||s.mapWarning)
   const navigation=useRef<HTMLDivElement>(null)
   const dialog=useRef<HTMLDialogElement>(null)
   const canvas=useRef<HTMLCanvasElement>(null)
@@ -22,11 +26,11 @@ export const WorldMap=memo(function WorldMap(){
 
   useEffect(()=>{
     if(!source)return
-    destination.current={}
-    const exploration=new Exploration(source.extent)
+    const progress=restoreMap(source)
+    destination.current=progress.destination
     const navigate=bindNavigation(navigation.current!,destination.current)
     const stop=observePlayer((x,z,heading)=>{
-      exploration.visit(x,z)
+      progress.visit(x,z)
       if(!dialog.current?.open)navigate(x,z,heading)
     })
     const worker=new Worker(new URL('./terrain.worker.ts',import.meta.url),{type:'module'})
@@ -34,18 +38,19 @@ export const WorldMap=memo(function WorldMap(){
     worker.onmessage=({data}:MessageEvent<{bitmap:ImageBitmap,mist:ImageData}>)=>{
       const sheet=canvas.current=document.createElement('canvas')
       sheet.setAttribute('aria-label','North-up relief map of Juniper Isle')
-      exploration.attach(sheet,data.bitmap,data.mist)
+      progress.exploration.attach(sheet,data.bitmap,data.mist)
       worker.terminate()
       setStatus('')
     }
     worker.onerror=()=>setStatus('The map could not be drawn.')
     worker.postMessage(source)
-    return ()=>{stop();exploration.dispose();worker.terminate();canvas.current=null}
+    return ()=>{stop();progress.dispose();worker.terminate();canvas.current=null}
   },[source])
 
   function toggle(){
     const panel=dialog.current!
     if(panel.open){
+      setFocus(undefined)
       setOpen(false)
       window.dispatchEvent(new Event('map-close'))
       panel.close()
@@ -63,16 +68,24 @@ export const WorldMap=memo(function WorldMap(){
       e.preventDefault()
       toggle()
     }
+    function locate(event:Event){
+      setFocus((event as CustomEvent<Entry>).detail)
+      toggle()
+    }
+    window.addEventListener('map-locate',locate)
     window.addEventListener('keydown',shortcut,true)
-    return ()=>window.removeEventListener('keydown',shortcut,true)
+    return ()=>{
+      window.removeEventListener('map-locate',locate)
+      window.removeEventListener('keydown',shortcut,true)
+    }
   },[source])
   useEffect(()=>{
     if(!open || !source || status || !canvas.current)return
     const sheet=canvas.current
     dialog.current!.querySelector('.chart-surface')!.append(sheet)
-    const dispose=viewport(dialog.current!,sheet,source,destination.current)
+    const dispose=viewport(dialog.current!,sheet,source,destination.current!,focus)
     return ()=>{dispose();sheet.remove()}
-  },[open,source,status])
+  },[open,source,status,focus])
   if(!source)return null
   return <>
     <Navigation ref={navigation}/>
@@ -83,7 +96,10 @@ export const WorldMap=memo(function WorldMap(){
     </button>
     <dialog ref={dialog} className="chart" aria-labelledby="chart-title" onCancel={e=>{e.preventDefault();toggle()}} onKeyDown={e=>{if(status || !movement.has(e.code))e.stopPropagation()}}>
       <div className="chart-surface">
-        {open && !status && <MapMarkers extent={source.extent}/>}
+        {open && !status && <MapMarkers extent={source.extent} focus={focus} read={id=>{
+          toggle()
+          window.dispatchEvent(new CustomEvent('journal-read',{detail:id}))
+        }}/>}
         <div className="chart-route" hidden/>
         <svg className="chart-flag" role="img" aria-label="Custom waypoint" viewBox="0 0 44 52">
           <ellipse cx="12" cy="44" rx="9" ry="4" fill="#122f36" stroke="#ffe4ae" strokeWidth="2"/>
@@ -102,9 +118,9 @@ export const WorldMap=memo(function WorldMap(){
       </div>
       <div className="chart-frame"/>
       <div className="chart-title">
-        <div>Island chart</div>
+        {warning?<span role="status" title={warning}>Saving unavailable · Check journal</span>:<div>Island chart</div>}
         <h1 id="chart-title">Juniper Isle</h1>
-        <svg viewBox="0 0 180 12" aria-hidden="true"><path d="M0 6h78m24 0h78M84 6l6-4 6 4-6 4Z" stroke="currentColor" fill="none"/></svg>
+        <div className="chart-summary">{summary(found).text}</div>
       </div>
       <button className="chart-close" onClick={toggle} aria-label="Close map">
         <svg viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>

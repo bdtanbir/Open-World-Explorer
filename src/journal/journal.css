@@ -83,3 +83,5 @@
 .field .field-notes {grid-template-columns:minmax(0,1fr)}
 .field-notes li {padding:24px 8px}
 .field-notes [data-seen=true] p {margin-top:10px;font:italic 19px/1.5 Georgia,serif;color:#294b44}
+.field-locate {padding:9px 0 3px;font:650 14px system-ui;color:#175853}
+.field-locate:hover {text-decoration:underline}

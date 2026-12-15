@@ -65,5 +65,14 @@
   .chart-card p {font-size:14px}
 }
 @media(max-aspect-ratio: 4/5){
-  .chart-card {position:fixed;top:auto;bottom:calc(var(--pad) + 56px);left:var(--pad);width:calc(100vw - 2 * var(--pad))}
+  .chart-card {position:fixed;top:auto;bottom:calc(var(--pad) + 116px);max-height:calc(100dvh - 2 * var(--pad) - 245px);left:var(--pad);width:calc(100vw - 2 * var(--pad))}
 }
+.chart .chart-card .chart-read {
+  position:static;width:auto;height:auto;padding:10px 0 3px;color:#175853;font:650 14px system-ui;
+}
+.chart-summary,.chart-title [role=status] {letter-spacing:0;text-transform:none;font-size:12px}
+.chart-title [role=status] {display:block;background:#123841}
+@media(max-height:520px){
+  .chart-card {max-height:calc(100dvh - 2 * var(--pad) - 165px)}
+}
+.chart-card {overscroll-behavior:contain;touch-action:pan-y}

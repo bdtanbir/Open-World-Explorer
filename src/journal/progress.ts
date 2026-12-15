@@ -2,9 +2,15 @@ import {create} from 'zustand'
 import {sites} from '../landmarks/sites'
 import {discoveries} from '../island/finds'
 
-const entries=[...sites,...discoveries]
-type Entry=typeof entries[number]['id']
+export const entries=[...sites,...discoveries]
+export type Entry=typeof entries[number]['id']
 const key='island.progress.v1'
+export const waypointKey=key+'.waypoint'
+export const fogPrefix=key+'.fog.'
+export function summary(found:ReadonlySet<Entry>){
+  const done=found.size,total=entries.length
+  return {done,total,text:Math.round(done*100/total)+'% explored · '+done+' of '+total+' discoveries'}
+}
 const legacyKey=(id:string)=>'island.discovery.'+id
 
 function load(){
@@ -27,10 +33,10 @@ function load(){
   }
 }
 
-type Progress={found:ReadonlySet<Entry>,readFailed:boolean,warning:string}
+type Progress={found:ReadonlySet<Entry>,readFailed:boolean,mapWarning:string,warning:string}
 export const useProgress=create<Progress>(()=>{
   const initial=load()
-  return {...initial,warning:initial.readFailed?'Storage unavailable. Progress is session only.':''}
+  return {...initial,mapWarning:"",warning:initial.readFailed?'Storage unavailable. Progress is session only.':''}
 })
 
 export function record(id:Entry){
@@ -49,10 +55,15 @@ export function record(id:Entry){
 export function resetProgress(){
   try {
     for(const {id} of discoveries)localStorage.removeItem(legacyKey(id))
+    for(let i=localStorage.length-1;i>=0;i--){
+      const name=localStorage.key(i)
+      if(name?.startsWith(fogPrefix))localStorage.removeItem(name)
+    }
+    localStorage.removeItem(waypointKey)
     localStorage.removeItem(key)
   } catch {
     return useProgress.setState({warning:'Could not clear saved progress. Check browser storage and try again.'})
   }
   window.dispatchEvent(new Event('progress-reset'))
-  useProgress.setState({found:new Set(),readFailed:false,warning:''})
+  useProgress.setState({found:new Set(),mapWarning:"",readFailed:false,warning:''})
 }

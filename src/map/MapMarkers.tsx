@@ -1,12 +1,11 @@
 import {useEffect,useRef,useState} from 'react'
-import {sites} from '../landmarks/sites'
 import {discoveries} from '../island/finds'
 import {clues,isNote,Sketch} from '../journal/entries'
-import {useProgress} from '../journal/progress'
+import {entries,useProgress,type Entry as Id} from '../journal/progress'
 import {project} from './coordinates'
 import './markers.css'
 
-const entries=[...sites,...discoveries]
+
 type Entry=typeof entries[number]
 function category(entry:Entry){
   return 'text' in entry?'Landmark':isNote(entry)?'Note':'Collectible'
@@ -17,10 +16,10 @@ function label(entry:Entry,seen:boolean){
   return 'text' in entry?'Undiscovered landmark':'Uncollected '+category(entry).toLowerCase()
 }
 
-export function MapMarkers({extent}:{extent:number}){
+export function MapMarkers({extent,focus,read}:{extent:number,focus?:Id,read:(id:Id)=>void}){
   const found=useProgress(s=>s.found)
   const [showHints,setShowHints]=useState(false)
-  const [selected,select]=useState<Entry>()
+  const [selected,select]=useState<Entry|undefined>(()=>entries.find(e=>e.id===focus))
   const layer=useRef<HTMLDivElement>(null)
   const visible=(entry:Entry)=>'text' in entry || found.has(entry.id) || showHints
   const seen=!!selected && found.has(selected.id)
@@ -70,6 +69,7 @@ export function MapMarkers({extent}:{extent:number}){
         <small>{category(selected)}{seen && ('text' in selected?' · Discovered':' · Collected')}</small>
         <h2>{label(selected,seen)}</h2>
         <p>{seen?('text' in selected?selected.text:selected.note):clues[selected.id]}</p>
+        {seen && <button className="chart-read" onClick={()=>read(selected.id)}>Read in journal →</button>}
       </section>}
     </div>
   </>

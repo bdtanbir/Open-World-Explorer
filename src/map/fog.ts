@@ -24,23 +24,31 @@ export class Exploration {
     })
   }
 
+  reset(){
+    this.coverage.fill(0)
+    this.lastX=this.lastZ=Infinity
+    this.paint?.(0,0,resolution)
+  }
+
   visit(x:number,z:number){
     if((x-this.lastX)**2+(z-this.lastZ)**2<.5**2)return
     this.lastX=x;this.lastZ=z
     const {u,v}=project(x,z,this.extent)
     const left=Math.floor(u*resolution)-this.reach,top=Math.floor(v*resolution)-this.reach
     const side=this.reach*2+1
-    let changed=false
+    let first=resolution,last=-1
     for(let j=Math.max(0,top);j<Math.min(resolution,top+side);j++){
       for(let i=Math.max(0,left);i<Math.min(resolution,left+side);i++){
         const k=j*resolution+i,value=this.brush[(j-top)*side+i-left]
         if(value>this.coverage[k]){
           this.coverage[k]=value
-          changed=true
+          first=Math.min(first,j);last=j
         }
       }
     }
-    if(changed)this.paint?.(left,top,side)
+    if(last<0)return
+    this.paint?.(left,top,side)
+    return {first,last}
   }
 
   private terrain?:ImageBitmap

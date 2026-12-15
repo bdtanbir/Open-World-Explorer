@@ -2,7 +2,7 @@ import {clues,isNote,Sketch} from './entries'
 import {memo,useEffect,useRef,useState} from 'react'
 import {sites} from '../landmarks/sites'
 import {discoveries} from '../island/finds'
-import {resetProgress,useProgress} from './progress'
+import {resetProgress,useProgress,summary,type Entry} from './progress'
 import './journal.css'
 
 const notes=discoveries.filter(isNote)
@@ -13,13 +13,9 @@ export const Journal=memo(function Journal(){
   const dialog=useRef<HTMLDialogElement>(null)
   const [section,setSection]=useState<Section>('Landmarks')
   const found=useProgress(s=>s.found)
-  const warning=useProgress(s=>s.warning)
+  const warning=useProgress(s=>s.warning||s.mapWarning)
   const count=(key:Section)=>sections[key].filter(entry=>found.has(entry.id)).length
-  // Notes are also collectibles. Count each find once in the overall percentage.
-  const total=sites.length+discoveries.length
-  const done=count('Landmarks')+count('Collectibles')
-  const percent=Math.round(done*100/total)
-
+  const {done,total,text}=summary(found)
   function toggle(){
     const panel=dialog.current!
     if(panel.open)return panel.close()
@@ -35,8 +31,18 @@ export const Journal=memo(function Journal(){
       event.preventDefault()
       toggle()
     }
+    function read(event:Event){
+      const id=(event as CustomEvent<Entry>).detail
+      setSection(sites.some(s=>s.id===id)?'Landmarks':'Collectibles')
+      toggle()
+      requestAnimationFrame(()=>dialog.current?.querySelector<HTMLButtonElement>('[data-location="'+id+'"]')?.focus())
+    }
+    window.addEventListener('journal-read',read)
     window.addEventListener('keydown',shortcut,true)
-    return ()=>window.removeEventListener('keydown',shortcut,true)
+    return ()=>{
+      window.removeEventListener('journal-read',read)
+      window.removeEventListener('keydown',shortcut,true)
+    }
   },[])
 
   return <>
@@ -46,7 +52,7 @@ export const Journal=memo(function Journal(){
         <div>
           <div className="field-kicker">Juniper Isle</div>
           <h1 id="field-title">Exploration Journal</h1>
-          <div className="field-progress" aria-live="polite"><b>{percent}% explored</b> · {done} of {total} discoveries</div>
+          <div className="field-progress" aria-live="polite"><b>{text}</b></div>
           <progress value={done} max={total} aria-label="Island exploration"/>
         </div>
         <button className="field-close" aria-label="Close journal" onClick={toggle}>×</button>
@@ -72,6 +78,10 @@ export const Journal=memo(function Journal(){
                 <div className="field-status">{seen?'✓ ':''}{status}</div>
                 <h2>{entry.name}</h2>
                 <p>{seen ? place?entry.text:entry.note : clues[entry.id]}</p>
+                {seen && <button className="field-locate" data-location={entry.id} onClick={()=>{
+                  toggle()
+                  window.dispatchEvent(new CustomEvent('map-locate',{detail:entry.id}))
+                }}>Show on map →</button>}
               </div>
             </li>
           })}
@@ -80,7 +90,7 @@ export const Journal=memo(function Journal(){
           <span>Notes count toward collectibles.</span>
           {warning && <span role="status">{warning}</span>}
           <button onClick={()=>{
-            if(window.confirm('Reset all exploration progress on this device? All discoveries, collectibles and notes will be cleared. This cannot be undone.'))resetProgress()
+            if(window.confirm('Reset all exploration progress on this device? All discoveries, collectibles, notes, map coverage and waypoint will be cleared. This cannot be undone.'))resetProgress()
           }}>Reset progress</button>
           <button onClick={toggle}>Return to island <kbd>Esc</kbd></button>
         </div>

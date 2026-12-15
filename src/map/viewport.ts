@@ -3,7 +3,7 @@ import type {MapSource} from './source'
 import {bindMarkers} from './markers'
 import {bindPlayer} from './player'
 
-export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,source:MapSource,destination:Destination){
+export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,source:MapSource,destination:Destination,focus?:string){
   const {extent}=source
   const controller=new AbortController()
   const {signal}=controller
@@ -72,7 +72,18 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,source
   panel.addEventListener('markers-change',markers.layout,{signal})
   observer.observe(panel)
   resize()
+  if(focus){
+    const pin=panel.querySelector<HTMLElement>('.chart-anchor:has([aria-pressed=true])')
+    if(pin){
+      target=3
+      tx=(.5-Number(pin.dataset.u))*base*target
+      ty=(.5-Number(pin.dataset.v))*base*target
+      update()
+      pin.querySelector('button')!.focus({preventScroll:true})
+    }
+  }
   panel.addEventListener('wheel',e=>{
+    if((e.target as Element).closest(".chart-card"))return
     e.preventDefault()
     magnify(Math.exp(-e.deltaY*(e.deltaMode===0?.0016:.035)),e.clientX-width/2,e.clientY-height/2)
   },{signal,passive:false})

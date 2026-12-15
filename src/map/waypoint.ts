@@ -2,7 +2,14 @@ import {project,unproject} from './coordinates'
 import {useMapSource,type MapSource} from './source'
 
 type Point={x:number,z:number}
-export type Destination={point?:Point}
+export type Destination={point?:Point,save:(point?:Point)=>void}
+
+export function validPoint({x,z}:Point,source:MapSource){
+  const height=useMapSource.getState().height
+  return Number.isFinite(x) && Number.isFinite(z) && Math.abs(x)<source.extent &&
+    Math.abs(z)<source.extent && height && height(x,z)>0 &&
+    !source.solids.some(s=>(s.x-x)**2+(s.z-z)**2<s.radius**2)
+}
 
 export function guidance(from:Point,to:Point){
   const dx=to.x-from.x,dz=to.z-from.z
@@ -52,6 +59,7 @@ export function bindWaypoint(panel:HTMLDialogElement,sheet:HTMLCanvasElement,sou
   }
 
   function select(point?:Point){
+    if(point!==destination.point)destination.save(point)
     destination.point=point
     clearTimeout(timer)
     warning.textContent=''
@@ -75,10 +83,7 @@ export function bindWaypoint(panel:HTMLDialogElement,sheet:HTMLCanvasElement,sou
       const rect=sheet.getBoundingClientRect()
       const u=(clientX-rect.left)/rect.width,v=(clientY-rect.top)/rect.height
       const point=unproject(u,v,source.extent)
-      const {x,z}=point
-      const height=useMapSource.getState().height
-      if(u>0 && u<1 && v>0 && v<1 && height && height(x,z)>0 &&
-        !source.solids.some(s=>(s.x-x)**2+(s.z-z)**2<s.radius**2)){
+      if(validPoint(point,source)){
         select(point)
         return
       }
