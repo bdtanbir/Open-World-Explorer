@@ -1,3 +1,4 @@
+import type { PlayerSnapshot } from '../wildlife/types'
 import {trackPlayer} from '../map/player'
 import { useEffect, useMemo, useRef } from 'react'
 import { Group, MathUtils, Vector3, type Vector4 } from 'three'
@@ -20,11 +21,12 @@ interface PlayerProps {
   surfaceAt?: (x:number,z:number,y:number,slope:number)=>Surface
   spawn?: [number,number,number]
   waterLevel?: number
+  snapshot?: PlayerSnapshot
   wake?: Vector4
   swimmingAt?: (x:number,z:number,depth:number) => number
 }
 
-export function Player({ spawn = [0,0.92,0], waterLevel, wake, swimmingAt, surfaceAt, targets }: PlayerProps) {
+export function Player({ spawn = [0,0.92,0], waterLevel, wake, snapshot, swimmingAt, surfaceAt, targets }: PlayerProps) {
   const body = useRef<RapierRigidBody>(null)
   const anchor = useRef<Group>(null)
   const { world, rapier } = useRapier()
@@ -110,12 +112,23 @@ export function Player({ spawn = [0,0.92,0], waterLevel, wake, swimmingAt, surfa
     } else {
       next.set(pos.x + delta.x, pos.y + delta.y, pos.z + delta.z)
     }
+    if (snapshot) {
+      snapshot.velocity.x = (next.x-pos.x)/dt
+      snapshot.velocity.y = (next.y-pos.y)/dt
+      snapshot.velocity.z = (next.z-pos.z)/dt
+    }
     player.setNextKinematicTranslation(next)
   })
 
   useFrame(({ camera, gl }, dt) => {
     if (!anchor.current || !body.current) return
     const pos = anchor.current.getWorldPosition(motion.position)
+    if (snapshot) {
+      Object.assign(snapshot.position,pos)
+      snapshot.grounded = motion.grounded
+      snapshot.swimming = motion.swimming
+      snapshot.speed = motion.speed
+    }
     trackPlayer?.(pos.x,pos.z,character.animator.heading)
     if (wake) {
       const strength = pos.y < .91+(waterLevel ?? 0) ? Math.min(1,motion.speed/2) : 0

@@ -1,3 +1,5 @@
+import { Wildlife } from '../wildlife/Wildlife'
+import { createPlayerSnapshot } from '../wildlife/types'
 import {useMapSource} from '../map/source'
 import { Discoveries } from './Discoveries'
 import { discoveries } from './finds'
@@ -58,6 +60,7 @@ function Survey({ view, landscape }: { view: Vector3[], landscape: ReturnType<ty
 
 export function Island() {
   const atmosphere = useMemo(createAtmosphere,[])
+  const player = useMemo(createPlayerSnapshot,[])
   const walker = useMemo(()=>new Vector4(0,0,0,0),[])
   const materials = useGroundMaterials()
   const foliage = useMemo(vegetationMaterials,[])
@@ -135,6 +138,7 @@ export function Island() {
         <CuboidCollider args={[extent,4,1]} position={[0,0,side*(extent-2)]} />
       </group>)}
     </RigidBody>
-    <Player targets={survey ? undefined : targets} surfaceAt={footSurface} swimmingAt={swimWeight} wake={walker} waterLevel={0} spawn={[x,terrain.height(x,z)+1.05,z]} />
+    <Player snapshot={survey ? undefined : player} targets={survey ? undefined : targets} surfaceAt={footSurface} swimmingAt={swimWeight} wake={walker} waterLevel={0} spawn={[x,terrain.height(x,z)+1.05,z]} />
+    {!survey && <Wildlife height={terrain.height} solids={landscape.solids} player={player} />}
   </>
 }
