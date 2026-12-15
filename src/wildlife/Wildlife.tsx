@@ -1,3 +1,4 @@
+import { useRapier } from '@react-three/rapier'
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree, type RootState } from '@react-three/fiber'
 import { Frustum, Matrix4, Sphere } from 'three'
@@ -14,13 +15,28 @@ interface Props {
 }
 
 export function Wildlife({height,solids,player}:Props) {
+  const {rapier,world}=useRapier()
   const canvas = useThree(state=>state.gl.domElement)
   const frame = useRef<((state:RootState,dt:number)=>void) | null>(null)
   useFrame((state,dt)=>frame.current?.(state,dt))
   useEffect(()=>{
     const sample=createHabitat(height,solids)
     const manager=new WildlifeSimulation(player,sample)
-    const population=new Population(manager,distribute(sample,manager.seed))
+    // Only query fixed geometry near landmarks. Exclude the terrain mesh at
+    // the origin, which is sampled directly, and never create animal colliders.
+    const probe=new rapier.Ball(1)
+    const rotation={x:0,y:0,z:0,w:1}
+    const population=new Population(manager,distribute(sample,manager.seed),{
+      height,sample,
+      structure(x,y,z,radius) {
+        probe.radius=radius
+        return !!world.intersectionWithShape({x,y:y+radius,z},rotation,probe,
+          rapier.QueryFilterFlags.ONLY_FIXED,undefined,undefined,undefined,collider=>{
+            const center=collider.parent()?.translation()
+            return !!center && (center.x!==0 || center.z!==0)
+          })
+      },
+    })
     const frustum=new Frustum(), matrix=new Matrix4(), bounds=new Sphere()
     bounds.radius=2
     const visible=(p:Point)=>{
@@ -58,6 +74,6 @@ export function Wildlife({height,solids,player}:Props) {
       manager.dispose()
       if (import.meta.env.DEV) delete canvas.dataset.wildlife
     }
-  },[height,solids,player,canvas])
+  },[height,solids,player,canvas,rapier,world])
   return null
 }

@@ -6,15 +6,26 @@ export const distanceSq = (a:Location,b:Location) => (a.x-b.x)**2+(a.z-b.z)**2
 const cell = (v:number) => Math.floor(v/16)
 const stride = 2*extent/16+1
 
-// Positions are fixed for the lifetime of this home-territory index.
+const keyOf = (item:Location) => cell(item.z)*stride+cell(item.x)
 export class HomeGrid<T extends Location> {
   private buckets = new Map<number,T[]>()
 
   add(item:T) {
-    const key = cell(item.z)*stride+cell(item.x)
+    const key = keyOf(item)
     const bucket = this.buckets.get(key)
     if (bucket) bucket.push(item)
     else this.buckets.set(key,[item])
+  }
+
+  move(item:T,position:Location) {
+    const old=keyOf(item)
+    item.x=position.x
+    item.z=position.z
+    if (keyOf(item)===old) return
+    const bucket=this.buckets.get(old)!
+    bucket.splice(bucket.indexOf(item),1)
+    if (!bucket.length) this.buckets.delete(old)
+    this.add(item)
   }
 
   nearby(center:Location,radius:number,results:T[]) {

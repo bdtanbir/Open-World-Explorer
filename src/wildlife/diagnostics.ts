@@ -19,7 +19,10 @@ export function createOverlay(canvas:HTMLCanvasElement,population:Population,sam
   const groups=new Set<string>()
   const labels:{x:number,y:number}[]=[]
   const map=document.createElement('canvas')
-  const overview=new URLSearchParams(location.search).get('territories')==='map'
+  const mode=new URLSearchParams(location.search).get('territories')
+  const overview=mode==='map'
+  const trails=new Map<string,Point[]>()
+  const tip=new Vector3()
   const counts=new Map<Resident,number>()
   if (overview) {
     map.width=map.height=256
@@ -78,13 +81,60 @@ export function createOverlay(canvas:HTMLCanvasElement,population:Population,sam
     groups.clear()
     labels.length=0
     for (const animal of population.residents) {
-      if (!population.isActive(animal)) continue
-      const p=animal.position
+      if (!population.isActive(animal)) {
+        trails.delete(animal.id)
+        continue
+      }
+      const pose=animal.motion?.pose
+      if (mode==='motion' && !pose) continue
+      const p=pose??animal.position
       projection.set(p.x,p.y,p.z).project(camera)
-      if (Math.abs(projection.z)>1 || Math.abs(projection.x)>1 || Math.abs(projection.y)>1) continue
+      if (Math.abs(projection.z)>1 || Math.abs(projection.x)>1 || Math.abs(projection.y)>1) {
+        trails.delete(animal.id)
+        continue
+      }
       const x=(1+projection.x)*w/2,y=(1-projection.y)*h/2
       const color=colors[animal.species]
-      dot(x,y,color,5)
+      if (mode==='motion' && pose) {
+        const range=Math.hypot(p.x-player.x,p.z-player.z)
+        if (range>40) {
+          trails.delete(animal.id)
+          continue
+        }
+        let trail=trails.get(animal.id)
+        if (!trail) trails.set(animal.id,trail=[])
+        const last=trail.at(-1)
+        if (!last || Math.hypot(last.x-p.x,last.z-p.z)>.12) {
+          trail.push({x:p.x,y:p.y,z:p.z})
+          if (trail.length>45) trail.shift()
+        }
+        ctx.beginPath()
+        for (const point of trail) {
+          tip.copy(point).project(camera)
+          if (Math.abs(tip.z)<=1) ctx.lineTo((1+tip.x)*w/2,(1-tip.y)*h/2)
+
+        }
+        ctx.lineTo(x,y)
+        ctx.lineWidth=3
+        ctx.strokeStyle=color
+        ctx.stroke()
+        tip.set(p.x+Math.sin(pose.heading),p.y+Math.tan(pose.pitch),p.z+Math.cos(pose.heading)).project(camera)
+        ctx.save()
+        ctx.translate(x,y)
+        ctx.rotate(Math.atan2((1-tip.y)*h/2-y,(1+tip.x)*w/2-x))
+        ctx.beginPath()
+        ctx.moveTo(13,0)
+        ctx.lineTo(-9,8)
+        ctx.lineTo(-5,0)
+        ctx.lineTo(-9,-8)
+        ctx.closePath()
+        ctx.fillStyle=color
+        ctx.strokeStyle='#10272a'
+        ctx.lineWidth=2
+        ctx.fill()
+        ctx.stroke()
+        ctx.restore()
+      } else dot(x,y,color,5)
       if (groups.has(animal.home.id)) continue
       groups.add(animal.home.id)
       const left=Math.max(6,Math.min(w-142,x-68))
@@ -104,7 +154,8 @@ export function createOverlay(canvas:HTMLCanvasElement,population:Population,sam
       ctx.fillStyle=color
       ctx.fillText(animal.species,left+10,top+13)
       ctx.fillStyle='white'
-      ctx.fillText(Math.round(Math.hypot(p.x-player.x,p.z-player.z))+' m',left+85,top+13)
+      if (mode==='motion' && pose) ctx.fillText(pose.speed.toFixed(1)+' m/s',left+70,top+13)
+      else ctx.fillText(Math.round(Math.hypot(p.x-player.x,p.z-player.z))+' m',left+85,top+13)
     }
   }
   return {draw,dispose:()=>overlay.remove()}

@@ -1,3 +1,4 @@
+import { GroundMotion, type GroundWorld } from './movement'
 import { starts } from '../island/starts'
 import { discoveries } from '../island/finds'
 import { waterAt } from '../island/waterSurface'
@@ -5,7 +6,7 @@ import { extent } from '../island/terrain'
 import { sites } from '../landmarks/sites'
 import { affinity, type HabitatSample } from './habitat'
 import { wildlifeRandom, type WildlifeSimulation } from './simulation'
-import { preferences, type Resident } from './species'
+import { groundProfiles, preferences, walksOnGround, type Resident } from './species'
 import { distanceSq, HomeGrid, type Location } from './spatial'
 import type { Animal, Environment, Point } from './types'
 
@@ -13,6 +14,7 @@ type Candidate = Location & { sample:HabitatSample, region:number }
 export type Territory = Location & { id:string, species:Resident, radius:number, region:number }
 export interface Individual extends Animal {
   species: Resident
+  motion?: GroundMotion
   home: Territory
 }
 
@@ -57,6 +59,15 @@ function placementHeight(species:Resident,ground:number) {
 // Only probe the footprint of shortlisted individuals, not every grid sample.
 const directions=[[1,0],[-1,0],[0,1],[0,-1]]
 function fits(sample:Environment['sample'],species:Resident,point:Candidate) {
+  // A one-metre habitat grade can hide a steep face under a small body.
+  // Require a little margin for turning away from the initial position.
+  if (walksOnGround(species)) {
+    const {x,z}=point, r=groundProfiles[species].radius
+    const left=sample(x-r,z), right=sample(x+r,z), back=sample(x,z-r), front=sample(x,z+r)
+    if (!left || !right || !back || !front) return false
+    const dx=right.y-left.y, dz=front.y-back.y
+    if (Math.hypot(dx,dz)>2*r*preferences[species].maxGrade*.9) return false
+  }
   const radius=preferences[species].clearance
   const y=placementHeight(species,point.sample.y)
   for (const [dx,dz] of directions) {
@@ -136,7 +147,7 @@ export function distribute(sample:Environment['sample'],seed:number) {
 }
 
 // Keep identities and homes across exits. Only the nearby subset is registered
-// with the fixed-step manager. No models or per-animal frame callbacks yet.
+// with the fixed-step manager. The index follows their current positions.
 export class Population {
   private grid=new HomeGrid<Location & {animal:Individual}>()
   private nearby:Array<Location & {animal:Individual}>=[]
@@ -144,8 +155,27 @@ export class Population {
   private initialized=false
   private disposed=false
 
-  constructor(private manager:WildlifeSimulation,readonly residents:readonly Individual[]) {
-    for (const animal of residents) this.grid.add({...animal.position,animal})
+  constructor(private manager:WildlifeSimulation,readonly residents:readonly Individual[],world?:GroundWorld) {
+    const neighbors:typeof this.nearby=[]
+    for (const animal of residents) {
+      const item={...animal.position,animal}
+      this.grid.add(item)
+      if (!world || !walksOnGround(animal.species)) continue
+      const species=animal.species
+      let seed=manager.seed
+      for (const letter of animal.id) seed=Math.imul(seed,31)+letter.charCodeAt(0)
+      animal.motion=new GroundMotion(animal,species,world,wildlifeRandom(seed),(x,z,radius)=>{
+        const point={x,z}
+        this.grid.nearby(point,radius+1,neighbors)
+        for (const other of neighbors) {
+          if (other===item) continue
+          const name=other.animal.species
+          const separation=radius+(walksOnGround(name) ? groundProfiles[name].radius : .2)+.25
+          if (distanceSq(other,point)<separation**2 && distanceSq(other,point)<=distanceSq(other,item)) return true
+        }
+        return false
+      },()=>this.grid.move(item,animal.position))
+    }
   }
 
   get size() { return this.active.size }
@@ -173,5 +203,6 @@ export class Population {
     this.disposed=true
     for (const remove of this.active.values()) remove()
     this.active.clear()
+    for (const animal of this.residents) delete animal.motion
   }
 }

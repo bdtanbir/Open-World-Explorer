@@ -31,6 +31,13 @@ export interface Animal {
   readonly id: AnimalId
   readonly species: Species
   readonly position: Point
+  // Steering runs at the distance tier rate. Contact and interpolation use
+  // the base clock so a tier transition cannot stretch or skip a stride.
+  motion?: {
+    steer(): void
+    step(seconds:number): void
+    interpolate(alpha:number): void
+  }
   update?(seconds:number, environment:Environment, tier:Tier): void
   render?(alpha:number, tier:Tier): void
   dispose?(): void

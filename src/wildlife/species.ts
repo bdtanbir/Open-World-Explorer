@@ -50,3 +50,17 @@ export const preferences: Record<Resident,Preference> = {
   trout: {habitat:'channel',limit:20,regional:6,group:[3,5],radius:7,clearance:.5,
     maxGrade:.45,maxHeight:0,activity:['dawn','day','dusk']},
 }
+
+// Metres, metres per second, metres per second squared and radians per second.
+// The footprint is smaller than the preferred clearance at a spawn site.
+export const groundProfiles = {
+  deer:     {radius:.55, speed:1.55, acceleration:1.9, turn:1.8, turnRadius:1.15},
+  rabbit:   {radius:.22, speed:1.35, acceleration:3.8, turn:3.9, turnRadius:.38},
+  fox:      {radius:.34, speed:1.85, acceleration:2.8, turn:2.7, turnRadius:.72},
+  squirrel: {radius:.15, speed:1.15, acceleration:4.2, turn:4.6, turnRadius:.25},
+}
+export type GroundSpecies = keyof typeof groundProfiles
+
+export function walksOnGround(species:Resident): species is GroundSpecies {
+  return Object.hasOwn(groundProfiles,species)
+}

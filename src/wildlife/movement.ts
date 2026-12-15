@@ -1,0 +1,206 @@
+import { discoveries } from '../island/finds'
+import { sites } from '../landmarks/sites'
+import { affinity } from './habitat'
+import type { Individual } from './population'
+import { groundProfiles, preferences, type GroundSpecies } from './species'
+import { distanceSq, type Location } from './spatial'
+import type { Environment, Point } from './types'
+
+export interface GroundWorld {
+  height(x:number,z:number):number
+  sample:Environment['sample']
+  structure(x:number,y:number,z:number,radius:number):boolean
+}
+
+const angles=[0,.48,-.48,.94,-.94,1.42,-1.42,2.1,-2.1,Math.PI]
+const wrap=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle))
+const clamp=(n:number,limit:number)=>Math.max(-limit,Math.min(limit,n))
+const distance=(a:Location,b:Location)=>Math.sqrt(distanceSq(a,b))
+
+// Heading zero points along +Z. Keep yaw unwrapped for interpolation.
+export class GroundMotion {
+  readonly pose:Point & {heading:number, pitch:number, roll:number, speed:number, distance:number}
+  private readonly previous:Point
+  private readonly origin:Point
+  private readonly profile
+  private readonly preference
+  private readonly position
+  private readonly home
+  private heading:number
+  private previousHeading:number
+  private desired:number
+  private speed=0
+  private previousSpeed=0
+  private cruise=0
+  private travelled=0
+  private stride=0
+  private target?:Location
+  private side=1
+  private remaining=Infinity
+  private stalled=0
+  private retry=0
+  private blocked=false
+  private readonly safe:Location
+  recoveries=0
+
+  constructor(animal:Individual,species:GroundSpecies,private world:GroundWorld,
+              private random:()=>number,private occupied:(x:number,z:number,r:number)=>boolean,
+              private moved:()=>void) {
+    this.position=animal.position
+    this.home=animal.home
+    this.profile=groundProfiles[species]
+    this.preference=preferences[species]
+    this.previous={...animal.position}
+    this.origin={...animal.position}
+    this.safe={...animal.position}
+    this.heading=this.previousHeading=this.desired=random()*Math.PI*2
+    this.pose={...animal.position,heading:this.heading,pitch:0,roll:0,speed:0,distance:0}
+    this.interpolate(1)
+  }
+
+  // Core habitat is preferred for endpoints. A short crossing between
+  // patches can use adjoining safe ground inside the same home territory.
+  private ground(x:number,z:number,endpoint=false) {
+    const {radius}=this.profile
+    const h=this.world.sample(x,z)
+    if (!h || !h.suitable || h.excluded || h.y>this.preference.maxHeight ||
+        h.bank<radius || h.shore<radius || h.slope>this.preference.maxGrade ||
+        Math.min(h.tree,h.rock)<radius+.04 || (endpoint && !affinity(this.preference,h))) return
+    const point={x,z}
+    const d=distanceSq(point,this.home)
+    if (d>this.home.radius**2 && (endpoint || d>=distanceSq(this.position,this.home))) return
+    if (discoveries.some(a=>distanceSq(a,point)<(radius+1.5)**2)) return
+    if (sites.some(s=>distanceSq(s,point)<16**2) && this.world.structure(x,h.y,z,radius)) return
+    if (this.occupied(x,z,radius)) return
+    const height=this.world.height
+    const left=height(x-radius,z), right=height(x+radius,z)
+    const back=height(x,z-radius), front=height(x,z+radius)
+    if (Math.min(left,right,back,front)<.08 ||
+        Math.hypot(right-left,front-back)>2*radius*this.preference.maxGrade) return
+    return h
+  }
+
+  setDestination(point:Location) {
+    if (!this.ground(point.x,point.z,true)) return false
+    this.target={x:point.x,z:point.z}
+    this.cruise=this.profile.speed*(.72+.28*this.random())
+    this.remaining=distance(this.position,point)
+    this.stalled=0
+    this.retry=0
+    this.side=this.random()<.5 ? -1 : 1
+    return true
+  }
+
+  private choose() {
+    const p=this.position
+    if (distance(p,this.home)>.88*this.home.radius && distance(p,this.origin)>1 &&
+        this.setDestination(this.origin)) return true
+    for (let i=0;i<10;i++) {
+      const yaw=this.heading+(this.random()-.5)*(i<4 ? 2.4 : 2*Math.PI)
+      const length=Math.min(9,this.home.radius)*(.3+.65*this.random())
+      if (this.setDestination({x:p.x+Math.sin(yaw)*length,z:p.z+Math.cos(yaw)*length})) return true
+    }
+    return distance(p,this.origin)>1 && this.setDestination(this.origin)
+  }
+
+  private clear(yaw:number,length:number) {
+    const dx=Math.sin(yaw), dz=Math.cos(yaw)
+    const steps=Math.ceil(length/.32)
+    let y=this.position.y
+    for (let i=1;i<=steps;i++) {
+      const t=length*i/steps
+      const h=this.ground(this.position.x+dx*t,this.position.z+dz*t)
+      if (!h || Math.abs(h.y-y)>this.preference.maxGrade*length/steps+.001) return false
+      y=h.y
+    }
+    return true
+  }
+
+  steer() {
+    if (this.retry>0) return
+    if (this.stalled>3) {
+      this.recoveries++
+      this.target=undefined
+      this.stalled=0
+      this.blocked=false
+      if (distance(this.position,this.safe)>.65) this.setDestination(this.safe)
+    }
+    if (!this.target && !this.choose()) {
+      this.retry=.45+this.random()*.45
+      return
+    }
+    const goal=this.target!
+    const p=this.position
+    const direct=Math.atan2(goal.x-p.x,goal.z-p.z)
+    const ahead=Math.min(distance(p,goal),1.1+this.speed*.8)
+    for (const angle of angles) {
+      const yaw=direct+angle*this.side
+      if (!this.clear(yaw,ahead)) continue
+      this.desired=this.heading+wrap(yaw-this.heading)
+      this.blocked=false
+      return
+    }
+    this.blocked=true
+  }
+
+  step(dt:number) {
+    const p=this.position, profile=this.profile
+    Object.assign(this.previous,p)
+    this.previousHeading=this.heading
+    this.previousSpeed=this.speed
+    this.stride=0
+    this.retry=Math.max(0,this.retry-dt)
+    if (!this.target) {
+      this.speed=0
+      return
+    }
+    const gap=distance(p,this.target)
+    if (gap<this.remaining-.08) {
+      this.remaining=gap
+      this.stalled=0
+    } else this.stalled+=dt
+    const turn=wrap(this.desired-this.heading)
+    const rate=this.speed<.25 ? profile.turn : Math.min(profile.turn,this.speed/profile.turnRadius)
+    this.heading+=clamp(turn,dt*rate)
+    const braking=Math.sqrt(2*profile.acceleration*Math.max(0,gap-.16))
+    const wanted=this.blocked ? 0 : Math.min(braking,this.cruise*Math.max(0,Math.cos(turn))**2)
+    this.speed+=clamp(wanted-this.speed,profile.acceleration*dt)
+    if (gap<.18 && this.speed<.001) {
+      this.speed=0
+      this.target=undefined
+      this.retry=.15+.45*this.random()
+      return
+    }
+    if (this.speed<.001) return
+    const length=Math.min(gap,this.speed*dt)
+    const x=p.x+Math.sin(this.heading)*length,z=p.z+Math.cos(this.heading)*length
+    const h=this.ground(x,z)
+    if (!h || Math.abs(h.y-p.y)>length*this.preference.maxGrade+.0001) {
+      this.blocked=true
+      this.speed=0
+      return
+    }
+    if (distanceSq(this.safe,p)>3**2) Object.assign(this.safe,this.previous)
+    this.stride=Math.hypot(length,h.y-p.y)
+    this.travelled+=this.stride
+    p.x=x
+    p.y=h.y
+    p.z=z
+    this.moved()
+  }
+
+  interpolate(alpha:number) {
+    const pose=this.pose, from=this.previous, to=this.position
+    pose.x=from.x+(to.x-from.x)*alpha
+    pose.z=from.z+(to.z-from.z)*alpha
+    pose.heading=this.previousHeading+(this.heading-this.previousHeading)*alpha
+    pose.speed=this.previousSpeed+(this.speed-this.previousSpeed)*alpha
+    pose.distance=this.travelled-this.stride*(1-alpha)
+    const {x,z,heading}=pose
+    const r=this.profile.radius, dx=Math.sin(heading)*r,dz=Math.cos(heading)*r
+    const height=this.world.height
+    pose.y=height(x,z)
+    pose.pitch=Math.atan2(height(x+dx,z+dz)-height(x-dx,z-dz),2*r)
+    pose.roll=Math.atan2(height(x+dz,z-dx)-height(x-dz,z+dx),2*r)
+  }
+}

@@ -57,7 +57,9 @@ export class WildlifeSimulation {
         if (++entry.elapsed >= interval) {
           entry.elapsed = 0
           animal.update?.(interval/hz,this.environment,entry.tier)
+          if (entry.tier!=='dormant') animal.motion?.steer()
         }
+        if (entry.tier!=='dormant') animal.motion?.step(1/hz)
       }
     }
   }
@@ -65,6 +67,7 @@ export class WildlifeSimulation {
   updateVisuals() {
     if (!this.entries.size) return
     for (const {animal,tier,elapsed} of this.entries.values()) {
+      animal.motion?.interpolate(tier==='dormant' ? 1 : this.fraction)
       animal.render?.((elapsed+this.fraction)/intervals[tier],tier)
     }
   }
