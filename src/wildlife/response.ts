@@ -29,7 +29,7 @@ export class DeerResponse {
   hear(source:Location,strong:boolean){
     if(this.danger>.4) return
     Object.assign(this.source,source)
-    this.signal=Math.max(this.signal,strong ? .85 : .38)
+    this.signal=Math.max(this.signal,strong ? 1 : .38)
   }
 
   private sense(player:Environment['player'],hour:number){
@@ -72,7 +72,7 @@ export class DeerResponse {
         this.warn(this.source,this.danger>=.75)
     }
     const target=Math.max(this.danger,this.signal)
-    this.signal=Math.max(0,this.signal-.22*dt)
+    this.signal=Math.max(0,this.signal-(this.signal>.7 ? .13 : .22)*dt)
     this.fear+=Math.max(-.105*dt,Math.min(dt*(.35+target),target-this.fear))
     const m=this.motion
     if(this.state==='calm'){
@@ -82,7 +82,7 @@ export class DeerResponse {
       this.routine.resume()
     }
     if(this.state==='recover' && target>=.32) this.change('alert')
-    if(this.state==='alert' && this.age>(this.rising?1.1:.65) && this.fear>.43) this.change('retreat')
+    if(this.state==='alert' && this.age>(this.rising ? 1.1 : Math.max(.55,.65+this.bias)) && this.fear>.43) this.change('retreat')
     if(this.state==='retreat' && this.age>.65 && this.fear>.71) this.change('flee')
     if(this.state==='flee' && this.fear<.55) this.change('retreat')
     if(this.state==='retreat' && this.fear<.33) this.change('alert')

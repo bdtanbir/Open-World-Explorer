@@ -124,7 +124,50 @@ export class GroundMotion {
     this.blocked=false
   }
 
+  companions:Individual[]=[]
+
+  // Sample only at route boundaries. Follow a travelling companion loosely,
+  // leaving room to forage around stationary animals and separated groups.
+  private follow() {
+    let x=0,z=0,count=0
+    for(const other of this.companions){
+      if(other.response?.state!=='calm') continue
+      const m=other.motion!
+      const lead=other.routine?.state==='wander' && m.speed>.4 ? 3 : 0
+      x+=other.position.x+lead*Math.sin(m.yaw)
+      z+=other.position.z+lead*Math.cos(m.yaw)
+      count++
+    }
+    if(!count) return false
+    const p=this.position
+    const dx=x/count-p.x,dz=z/count-p.z
+    const gap=Math.hypot(dx,dz)
+    if(gap<4 || (gap<6 && this.random()<.4)) return false
+    for(let i=0;i<4;i++){
+      const yaw=Math.atan2(dx,dz)+(this.random()-.5)*(gap>8 ? .6 : 1.4)
+      const length=Math.min(7,gap-2-this.random())
+      const goal={x:p.x+length*Math.sin(yaw),z:p.z+length*Math.cos(yaw)}
+      if(this.companions.every(a=>distanceSq(goal,a.position)>2.4**2) && this.setDestination(goal)) return true
+    }
+    return false
+  }
+
+  // Bend away before the hard footprint check. Limit the deflection so
+  // pressure from behind cannot reverse an escape or prevent arrival.
+  private spaced(yaw:number) {
+    let turn=0
+    for(const other of this.companions){
+      const dx=other.position.x-this.position.x,dz=other.position.z-this.position.z
+      const d=Math.hypot(dx,dz)
+      if(d>=3.5) continue
+      const angle=wrap(Math.atan2(dx,dz)-yaw)
+      if(Math.abs(angle)<1.5) turn+=(angle<0?1:-1)*(3.5-d)*.55*Math.cos(angle)
+    }
+    return yaw+clamp(turn,.85)
+  }
+
   private choose() {
+    if(this.companions.length && this.follow()) return true
     const p=this.position
     if (distance(p,this.home)>.88*this.home.radius && distance(p,this.origin)>1 &&
         this.setDestination(this.origin)) return true
@@ -156,7 +199,7 @@ export class GroundMotion {
       // over turning back toward the disturbance.
       const ahead=1.1+this.speed*this.speed/(2*escapeAcceleration)
       for(const angle of angles){
-        const yaw=this.desired+angle*this.side
+        const yaw=this.spaced(this.desired)+angle*this.side
         if(!this.clear(yaw,ahead)) continue
         this.desired=yaw
         this.blocked=false
@@ -180,7 +223,8 @@ export class GroundMotion {
     }
     const goal=this.target!
     const p=this.position
-    const direct=Math.atan2(goal.x-p.x,goal.z-p.z)
+    let direct=Math.atan2(goal.x-p.x,goal.z-p.z)
+    if(!this.bankApproach && distance(p,goal)>1) direct=this.spaced(direct)
     const ahead=Math.min(distance(p,goal),1.1+this.speed*.8)
     for (const angle of angles) {
       const yaw=direct+angle*this.side

@@ -126,10 +126,11 @@ test('a walking then sprinting player interrupts grazing and both deer settle af
   await page.mouse.move(981,292,{steps:12})
   await page.mouse.up()
   await page.keyboard.down('w')
-  await expect.poll(async()=> (await buck())?.state,{intervals:[100]}).toBe('alert')
   const z=async()=>JSON.parse(await canvas.getAttribute('data-motion')??'{}').z
   await expect.poll(z,{intervals:[100],timeout:7000}).toBeGreaterThan(117)
+  // The grazing site can now be beyond walking detection range.
   await page.keyboard.down('Shift')
+  await expect.poll(async()=> (await buck())?.state,{intervals:[100]}).toBe('alert')
   await expect.poll(async()=> (await buck())?.state,{intervals:[100]}).toBe('retreat')
   await expect.poll(async()=> (await buck())?.speed,{intervals:[100]}).toBeGreaterThan(3.4)
   expect((await read()).find(a=>a.id==='deer:5')!.fear).toBeGreaterThan(.3)
@@ -141,4 +142,61 @@ test('a walking then sprinting player interrupts grazing and both deer settle af
   await expect.poll(async()=> (await buck())?.state,{timeout:15000}).toBe('recover')
   await expect.poll(async()=> (await read()).filter(a=>['deer:4','deer:5'].includes(a.id))
     .every(a=>a.fear<.02 && a.state==='wander'),{timeout:8000}).toBe(true)
+})
+
+test('a hidden companion joins a staggered escape then converges after withdrawal',()=>{
+  const {animals,world,advance,player}=encounter(14,[0,8])
+  player.position.z=127
+  world.visible=p=>p.x<41
+  const [a,b]=animals
+  const starts=new Map<string,number>()
+  let minimum=Infinity, peak=0, settled=Infinity
+  for(let i=0;i<800;i++){
+    if(i===60) player.position.z=100
+    advance(.05)
+    for(const deer of animals){
+      if(deer.response!.state==='flee' && !starts.has(deer.id)) starts.set(deer.id,i)
+    }
+    const gap=Math.hypot(a.position.x-b.position.x,a.position.z-b.position.z)
+    minimum=Math.min(minimum,gap)
+    if(i<200) peak=Math.max(peak,gap)
+    if(i>300) settled=Math.min(settled,gap)
+    if(i===60){
+      expect(a.position.z).toBeGreaterThan(132)
+      expect(b.position.x).toBeGreaterThan(48)
+    }
+  }
+  expect(starts.size).toBe(2)
+  expect(starts.get(a.id)).not.toEqual(starts.get(b.id))
+  expect(peak).toBeGreaterThan(9)
+  expect(settled).toBeLessThan(5)
+  expect(minimum).toBeGreaterThanOrEqual(1.35)
+  expect(animals.every(a=>a.response!.state==='calm')).toBe(true)
+})
+
+test('three calm deer close a wide gap without crowding or sharing needs',()=>{
+  const {animals,player,advance}=encounter(14,[-10,0,10])
+  player.position.z=107
+  for(const a of animals){
+    a.home.x=40
+    Object.assign(a.routine!.needs,{hunger:.05,thirst:.05,fatigue:.05})
+  }
+  animals[1].routine!.needs.hunger=.95
+  let closest=Infinity, together=false, independent=false
+  for(let tick=0;tick<400;tick++){
+    advance(.05)
+    let widest=0
+    for(const [i,a] of animals.entries()){
+      for(const b of animals.slice(i+1)){
+        const gap=Math.hypot(a.position.x-b.position.x,a.position.z-b.position.z)
+        closest=Math.min(closest,gap)
+        widest=Math.max(widest,gap)
+      }
+    }
+    if(widest<8) together=true
+    if(animals[1].routine!.state==='graze' && animals[0].routine!.state==='wander') independent=true
+  }
+  expect(together).toBe(true)
+  expect(independent).toBe(true)
+  expect(closest).toBeGreaterThanOrEqual(1.35)
 })

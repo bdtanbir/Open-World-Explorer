@@ -160,6 +160,7 @@ export class Population {
   private disposed=false
 
   constructor(private manager:WildlifeSimulation,readonly residents:readonly Individual[],world?:GroundWorld, hour=()=>14) {
+    const groups=new Map<string,Individual[]>()
     const neighbors:typeof this.nearby=[]
     for (const animal of residents) {
       const item={...animal.position,animal}
@@ -180,6 +181,13 @@ export class Population {
         return false
       },()=>this.grid.move(item,animal.position))
       if(species==='deer'){
+        const group=groups.get(animal.home.id)??[]
+        for(const member of group){
+          member.motion!.companions.push(animal)
+          animal.motion.companions.push(member)
+        }
+        group.push(animal)
+        groups.set(animal.home.id,group)
         const routine=new DeerRoutine(animal,animal.motion,world,wildlifeRandom(seed^0xabcde))
         animal.routine=routine
         const response=new DeerResponse(animal.position,animal.motion,routine,world,(source,strong)=>{
@@ -187,7 +195,7 @@ export class Population {
           for(const other of neighbors){
             if(other!==item && this.active.has(other.animal)) other.animal.response?.hear(source,strong)
           }
-        },wildlifeRandom(seed^0x237bc)())
+        },wildlifeRandom(Math.imul(seed,0x9e3779b1)^0x237bc)())
         animal.response=response
         animal.update=(dt,env,tier)=>{
           if(tier==='dormant') return
