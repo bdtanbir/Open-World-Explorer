@@ -47,13 +47,14 @@ export function bindWaypoint(panel:HTMLDialogElement,sheet:HTMLCanvasElement,sou
     reserve(x,y)
   }
 
-  function render(){
+  function render(updateBearing:boolean){
     const point=destination.point
     if(!point || !Number.isFinite(player.x) || !size)return
     const length=Math.hypot(x-px,y-py)
     if(route.hidden!==(length<32))route.hidden=length<32
     route.style.width=Math.max(0,length-32)+'px'
     route.style.transform='translate('+px+'px,'+py+'px) rotate('+Math.atan2(y-py,x-px)+'rad) translateX(22px)'
+    if(!updateBearing)return
     const text=bearing(player,point)
     if(label.textContent!==text)label.textContent=text
   }
@@ -69,7 +70,7 @@ export function bindWaypoint(panel:HTMLDialogElement,sheet:HTMLCanvasElement,sou
     route.hidden=true
     position()
     panel.dispatchEvent(new Event('markers-change'))
-    render()
+    render(true)
   }
 
   select(destination.point)
@@ -96,9 +97,10 @@ export function bindWaypoint(panel:HTMLDialogElement,sheet:HTMLCanvasElement,sou
       position()
     },
     player(x:number,y:number,worldX:number,worldZ:number){
+      const moved=player.x!==worldX || player.z!==worldZ
       px=x;py=y
       player.x=worldX;player.z=worldZ
-      render()
+      render(moved)
     },
   }
 }

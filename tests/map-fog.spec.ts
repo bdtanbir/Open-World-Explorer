@@ -109,3 +109,30 @@ test('walk and run across the cached chart',async({page})=>{
   await key.press('Escape')
   await expect(sheet).toHaveCount(0)
 })
+
+test('a fresh trail repaints only changed fog and reuses the terrain bitmap',async({page})=>{
+  await page.goto('/')
+  await expect(page.locator('canvas[data-motion]')).toHaveAttribute('data-motion',/"grounded":true/,{timeout:30000})
+  await page.keyboard.press('m')
+  await expect(page.locator('.chart-level')).toHaveText('100%')
+  const stats=await page.evaluateHandle(()=>{
+    const stats={patches:0,max:0,terrain:new Set<CanvasImageSource>()}
+    const ctx=document.querySelector<HTMLCanvasElement>('.chart canvas')!.getContext('2d')!
+    const rect=ctx.rect.bind(ctx)
+    ctx.rect=(x,y,w,h)=>{
+      stats.patches++
+      stats.max=Math.max(stats.max,w*h/(ctx.canvas.width*ctx.canvas.height))
+      rect(x,y,w,h)
+    }
+    ctx.drawImage=new Proxy(ctx.drawImage,{apply(draw,self,args){
+      if(args[0] instanceof ImageBitmap)stats.terrain.add(args[0])
+      return Reflect.apply(draw,self,args)
+    }})
+    return stats
+  })
+  await page.keyboard.down('w')
+  await expect.poll(()=>stats.evaluate(s=>s.patches)).toBeGreaterThan(4)
+  await page.keyboard.up('w')
+  expect(await stats.evaluate(s=>s.terrain.size)).toBe(1)
+  expect(await stats.evaluate(s=>s.max)).toBeLessThan(.012)
+})

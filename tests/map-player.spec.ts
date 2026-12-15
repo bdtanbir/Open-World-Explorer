@@ -1,3 +1,4 @@
+import {exploredIsland} from './explored'
 import {test,expect,type Page} from '@playwright/test'
 import {extent} from '../src/island/terrain'
 
@@ -116,6 +117,7 @@ test('zoom, pan, resize, reset and camera orbit preserve the marker',async({page
 })
 
 test('measure live tracking during movement without repainting terrain',async({page})=>{
+  await exploredIsland(page)
   await openMap(page)
   await page.keyboard.down('w')
   const metrics=await page.evaluate(async()=>{

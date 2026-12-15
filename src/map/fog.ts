@@ -12,7 +12,7 @@ export class Exploration {
   private scale:number
   private reach:number
   private brush:Uint8Array
-  private paint?: (x:number,y:number,size:number)=>void
+  private paint?: (x:number,y:number,width:number,height:number)=>void
 
   constructor(private extent:number){
     this.scale=resolution/(2*extent)
@@ -27,7 +27,7 @@ export class Exploration {
   reset(){
     this.coverage.fill(0)
     this.lastX=this.lastZ=Infinity
-    this.paint?.(0,0,resolution)
+    this.paint?.(0,0,resolution,resolution)
   }
 
   visit(x:number,z:number){
@@ -36,18 +36,19 @@ export class Exploration {
     const {u,v}=project(x,z,this.extent)
     const left=Math.floor(u*resolution)-this.reach,top=Math.floor(v*resolution)-this.reach
     const side=this.reach*2+1
-    let first=resolution,last=-1
+    let first=resolution,last=-1,minX=resolution,maxX=-1
     for(let j=Math.max(0,top);j<Math.min(resolution,top+side);j++){
       for(let i=Math.max(0,left);i<Math.min(resolution,left+side);i++){
         const k=j*resolution+i,value=this.brush[(j-top)*side+i-left]
         if(value>this.coverage[k]){
           this.coverage[k]=value
           first=Math.min(first,j);last=j
+          minX=Math.min(minX,i);maxX=Math.max(maxX,i)
         }
       }
     }
     if(last<0)return
-    this.paint?.(left,top,side)
+    this.paint?.(minX,first,maxX-minX+1,last-first+1)
     return {first,last}
   }
 
@@ -67,9 +68,9 @@ export class Exploration {
     const layer=document.createElement('canvas')
     layer.width=layer.height=resolution
     const ctx=layer.getContext('2d')!
-    this.paint=(x,y,size)=>{
-      for(let j=Math.max(0,y);j<Math.min(resolution,y+size);j++){
-        for(let i=Math.max(0,x);i<Math.min(resolution,x+size);i++){
+    this.paint=(x,y,width,height)=>{
+      for(let j=y;j<y+height;j++){
+        for(let i=x;i<x+width;i++){
           const k=j*resolution+i,p=k*4
           // Vary only the transition with the fixed cloud texture.
           const t=this.coverage[k]/255
@@ -77,17 +78,17 @@ export class Exploration {
           mist.data[p+3]=255*(1-edge*edge*(3-2*edge))
         }
       }
-      ctx.putImageData(mist,0,0,x,y,size,size)
+      ctx.putImageData(mist,0,0,x,y,width,height)
       // Clip both cached layers together, including the interpolation fringe.
       chart.save()
       chart.beginPath()
-      chart.rect((x-1)*scale,(y-1)*scale,(size+2)*scale,(size+2)*scale)
+      chart.rect((x-1)*scale,(y-1)*scale,(width+2)*scale,(height+2)*scale)
       chart.clip()
       chart.clearRect(0,0,sheet.width,sheet.height)
       chart.drawImage(terrain,0,0)
       chart.drawImage(layer,0,0,sheet.width,sheet.height)
       chart.restore()
     }
-    this.paint(0,0,resolution)
+    this.paint(0,0,resolution,resolution)
   }
 }

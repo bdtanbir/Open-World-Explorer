@@ -1,3 +1,4 @@
+import {exploredIsland} from './explored'
 import {test,expect,type Page} from '@playwright/test'
 import {extent,generateTerrain} from '../src/island/terrain'
 import {project,unproject} from '../src/map/coordinates'
@@ -12,6 +13,7 @@ async function start(page:Page){
 }
 
 test('island geography and cached map',async({page})=>{
+  await exploredIsland(page)
   const errors:string[]=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
@@ -195,6 +197,8 @@ test('touch pinch and drag stay inside the map',async({page})=>{
   await touch('touchMove',[80,310])
   await touch('touchEnd',[])
   await expect(panel.locator('.chart-level')).toHaveText('230%')
+  await expect(panel.locator('.chart-card')).toBeHidden()
+  await expect(panel.locator('.chart-flag')).toBeHidden()
   const sheet=panel.locator('canvas')
   const before=(await sheet.boundingBox())!.x
   await touch('touchStart',[110])
@@ -203,4 +207,11 @@ test('touch pinch and drag stay inside the map',async({page})=>{
   await expect.poll(async()=> (await sheet.boundingBox())!.x-before).toBeCloseTo(110,0)
   await panel.getByLabel('Reset view').click()
   await expect(panel.locator('.chart-level')).toHaveText('100%')
+  await page.waitForTimeout(400)
+  const pin=panel.locator('.chart-anchor button:visible').first()
+  const box=(await pin.boundingBox())!
+  await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]})
+  await touch('touchEnd',[])
+  await expect(panel.locator('.chart-card')).toBeVisible()
+  await expect(panel.locator('.chart-flag')).toBeHidden()
 })

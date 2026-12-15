@@ -20,18 +20,19 @@ export function bindPlayer(marker:SVGSVGElement,extent:number,onPosition:(x:numb
   let left=0,top=0,size=0
   let lastX=NaN,lastZ=NaN,lastHeading=NaN
   let point:ReturnType<typeof project>|undefined
-  function place(viewChanged=false){
+  function place(viewChanged:boolean,moved=false){
     if(!point || !size)return
     const x=left+point.u*size,y=top+point.v*size
-    onPosition(x,y,viewChanged,lastX,lastZ)
+    if(viewChanged || moved)onPosition(x,y,viewChanged,lastX,lastZ)
     // Three rotates about +Y, while positive screen angles turn clockwise.
     marker.style.transform='translate('+x+'px,'+y+'px) rotate('+(-lastHeading)+'rad)'
   }
   updateArrow=(x,z,heading)=>{
     if(lastX===x && lastZ===z && lastHeading===heading)return
-    if(lastX!==x || lastZ!==z)point=project(x,z,extent)
+    const moved=lastX!==x || lastZ!==z
+    if(moved)point=project(x,z,extent)
     lastX=x;lastZ=z;lastHeading=heading
-    place()
+    place(false,moved)
   }
   return {
     view(x:number,y:number,width:number){

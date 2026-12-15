@@ -40,14 +40,15 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,source
     const available=Math.min(146,width*.32)
     const metres=[100,50,20,10,5].find(m=>ppm*m<available)??2
     scale.style.width=metres*ppm+'px'
-    scale.textContent=metres+' m'
-    zoomLabel.textContent=Math.round(zoom*100)+'%'
+    const distance=metres+' m',percent=Math.round(zoom*100)+'%'
+    if(scale.textContent!==distance)scale.textContent=distance
+    if(zoomLabel.textContent!==percent)zoomLabel.textContent=percent
   }
   function update(){
     const limit=base*(target-1)/2
     tx=Math.max(-limit,Math.min(limit,tx))
     ty=Math.max(-limit,Math.min(limit,ty))
-    if(!frame)frame=requestAnimationFrame(draw)
+    if(!frame && (x!==tx || y!==ty || zoom!==target || !lastSize))frame=requestAnimationFrame(draw)
   }
   function magnify(factor:number,px=0,py=0){
     const next=Math.max(1,Math.min(5,target*factor))
@@ -61,6 +62,7 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,source
     update()
   }
   function resize(){
+    if(width===panel.clientWidth && height===panel.clientHeight)return
     width=panel.clientWidth;height=panel.clientHeight
     lastSize=0
     const prev=base
@@ -88,9 +90,14 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,source
     magnify(Math.exp(-e.deltaY*(e.deltaMode===0?.0016:.035)),e.clientX-width/2,e.clientY-height/2)
   },{signal,passive:false})
   panel.addEventListener('pointerdown',e=>{
-    if(e.button!==0 || (e.target as Element).closest('button,.chart-key,.chart-destination,.chart-controls') || pointers.size>=2)return
+    if(e.button!==0 || pointers.size>=2)return
+    const target=e.target as Element
+    const marker=e.pointerType==='touch' && target.closest('.chart-anchor button')
+    if(!marker && target.closest('button,.chart-key,.chart-destination,.chart-controls'))return
     tap=pointers.size?undefined:e.pointerId
-    panel.setPointerCapture(e.pointerId)
+    // Keep native marker taps. Transfer both contacts to the map for a pinch.
+    if(pointers.size)for(const id of pointers.keys())panel.setPointerCapture(id)
+    if(!marker || pointers.size)panel.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
     panel.classList.add('dragging')
   },{signal})
@@ -101,6 +108,7 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,source
     if(tap===e.pointerId){
       if(Math.hypot(dx,dy)<6)return
       tap=undefined
+      panel.setPointerCapture(e.pointerId)
     }
     if(pointers.size===2){
       const other=Array.from(pointers.values()).find(p=>p!==point)!
@@ -114,11 +122,12 @@ export function viewport(panel:HTMLDialogElement,canvas:HTMLCanvasElement,source
   },{signal})
   panel.addEventListener('pointerup',e=>{
     const start=pointers.get(e.pointerId)
-    if(start && tap===e.pointerId && Math.hypot(start.x-e.clientX,start.y-e.clientY)<6)
+    if(start && e.target===panel && tap===e.pointerId && Math.hypot(start.x-e.clientX,start.y-e.clientY)<6)
       waypoint.place(e.clientX,e.clientY)
     tap=undefined
   },{signal})
   panel.addEventListener('lostpointercapture',e=>{
+    if(panel.hasPointerCapture(e.pointerId))return
     pointers.delete(e.pointerId)
     if(!pointers.size)panel.classList.remove('dragging')
   },{signal})
