@@ -51,7 +51,9 @@ function Hud() {
   )
 }
 
-const Studio = lazy(() => import('./player/Studio'))
+const Studio = lazy(() => new URLSearchParams(location.search).get('model')==='deer'
+  ? import('./wildlife/DeerStudio')
+  : import('./player/Studio'))
 
 function App() {
   if (import.meta.env.DEV && new URLSearchParams(location.search).has('model')) {

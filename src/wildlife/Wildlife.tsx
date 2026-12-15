@@ -1,3 +1,5 @@
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { DeerAsset, deerHerd } from './rendering'
 import { useRapier } from '@react-three/rapier'
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree, type RootState } from '@react-three/fiber'
@@ -16,6 +18,7 @@ interface Props {
 
 export function Wildlife({height,solids,player}:Props) {
   const {rapier,world}=useRapier()
+  const scene=useThree(state=>state.scene)
   const canvas = useThree(state=>state.gl.domElement)
   const frame = useRef<((state:RootState,dt:number)=>void) | null>(null)
   useFrame((state,dt)=>frame.current?.(state,dt))
@@ -46,6 +49,12 @@ export function Wildlife({height,solids,player}:Props) {
     let elapsed=.25
     let overlay:ReturnType<typeof import('./diagnostics').createOverlay> | undefined
     let disposed=false
+    let herd:ReturnType<typeof deerHerd> | undefined
+    new GLTFLoader().load('/assets/wildlife/roe.glb',gltf=>{
+      const asset=new DeerAsset(gltf.scene)
+      if(disposed) asset.dispose()
+      else herd=deerHerd(asset,population,scene,height)
+    })
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('territories')) {
       import('./diagnostics').then(({createOverlay})=>{
         if (!disposed) overlay=createOverlay(canvas,population,sample)
@@ -59,21 +68,27 @@ export function Wildlife({height,solids,player}:Props) {
         frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
         population.refresh(player.position,visible)
         if (import.meta.env.DEV) {
+          if(herd) canvas.dataset.deer=JSON.stringify(herd.diagnostics())
           canvas.dataset.wildlife=JSON.stringify({...manager.diagnostics(),total:population.residents.length})
         }
       }
       manager.advance(dt)
       manager.updateVisuals()
+      herd?.update(dt,player.position)
       overlay?.draw(camera,player.position)
     }
     return ()=>{
       disposed=true
       frame.current=null
       overlay?.dispose()
+      herd?.dispose()
       population.dispose()
       manager.dispose()
-      if (import.meta.env.DEV) delete canvas.dataset.wildlife
+      if (import.meta.env.DEV) {
+        delete canvas.dataset.deer
+        delete canvas.dataset.wildlife
+      }
     }
-  },[height,solids,player,canvas,rapier,world])
+  },[height,solids,player,canvas,rapier,world,scene])
   return null
 }
