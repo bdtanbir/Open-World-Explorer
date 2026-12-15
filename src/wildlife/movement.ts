@@ -1,3 +1,4 @@
+import { RabbitHop } from './rabbitMovement'
 import { discoveries } from '../island/finds'
 import { sites } from '../landmarks/sites'
 import { affinity } from './habitat'
@@ -48,13 +49,15 @@ export class GroundMotion {
   private escapeSpeed=0
   private bankApproach=false
   holding=false
-  get idle() { return !this.target && this.speed===0 }
+  readonly hop?:RabbitHop
+  get idle() { return !this.hop?.busy && !this.target && this.speed===0 }
   get yaw() { return this.heading }
   face(yaw:number) { this.desired=yaw }
 
   constructor(animal:Individual,species:GroundSpecies,private world:GroundWorld,
               private random:()=>number,private occupied:(x:number,z:number,r:number)=>boolean,
               private moved:()=>void) {
+    if(species==='rabbit')this.hop=new RabbitHop()
     this.position=animal.position
     this.home=animal.home
     this.profile=groundProfiles[species]
@@ -93,6 +96,7 @@ export class GroundMotion {
   }
 
   setDestination(point:Location,bank=false) {
+    if(this.hop)return false
     if(bank && (this.profile!==groundProfiles.deer || distanceSq(point,this.home)>this.home.radius**2)) return false
     if(!this.ground(point.x,point.z,!bank,bank)) return false
     this.bankApproach=bank
@@ -192,7 +196,15 @@ export class GroundMotion {
     return true
   }
 
+  planHop(yaw:number,length:number,speed:number){
+    if(!this.hop || this.hop.busy || !Number.isFinite(yaw+length+speed) || length<=0 || speed<=0)return false
+    if(!this.clear(yaw,length))return false
+    this.hop.plan(yaw,length,speed)
+    return true
+  }
+
   steer() {
+    if(this.hop)return
     if(this.reacting){
       if(!this.escapeSpeed) return
       // Probe to at least braking distance. Prefer a clear lateral exit
@@ -243,6 +255,15 @@ export class GroundMotion {
     this.previousSpeed=this.speed
     this.stride=0
     this.retry=Math.max(0,this.retry-dt)
+    if(this.hop){
+      const turn=wrap((this.hop.busy ? this.hop.yaw : this.desired)-this.heading)
+      this.heading+=clamp(turn,dt*10)
+      if(this.hop.busy)this.desired=this.hop.yaw
+      const length=this.hop.advance(dt,Math.abs(turn)<=dt*10)
+      this.speed=length/dt
+      if(length>0)this.move(length)
+      return
+    }
     if (!this.target && !this.reacting) {
       if(this.holding) this.heading+=clamp(wrap(this.desired-this.heading),dt*profile.turn)
       this.speed=0
@@ -271,9 +292,15 @@ export class GroundMotion {
     }
     if (this.speed<.001) return
     const length=Math.min(gap,this.speed*dt)
+    this.move(length)
+  }
+
+  private move(length:number){
+    const p=this.position
     const x=p.x+Math.sin(this.heading)*length,z=p.z+Math.cos(this.heading)*length
     const h=this.ground(x,z)
     if (!h || Math.abs(h.y-p.y)>length*this.preference.maxGrade+.0001) {
+      this.hop?.stop()
       this.blocked=true
       this.speed=0
       return
@@ -288,6 +315,7 @@ export class GroundMotion {
   }
 
   interpolate(alpha:number) {
+    this.hop?.interpolate(alpha)
     const pose=this.pose, from=this.previous, to=this.position
     pose.x=from.x+(to.x-from.x)*alpha
     pose.z=from.z+(to.z-from.z)*alpha

@@ -1,23 +1,9 @@
 // Run from the project root with node tools/wildlife/deer.mjs.
 // Dimensions are centimetres, +Z forward. Share Rowan's surface tools.
-import { writeFileSync } from 'node:fs'
-import { Bone, BufferGeometry, Float32BufferAttribute, Group, MeshStandardMaterial,
-  Skeleton, SkinnedMesh, Uint16BufferAttribute } from 'three'
-import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
+import { wildlifeRig } from './rig.mjs'
 import { parts, patch, loft, sweep, cord, profile, vec, col, clamp, bell, sin, cos, tau } from '../explorer/mesh.mjs'
 
-const root=new Group()
-root.name='Roe'
-const bones=[], ids={}
-function joint(name,parent,x,y,z) {
-  const b=new Bone()
-  b.name=name
-  const base=bones[ids[parent]]??root
-  base.updateWorldMatrix(true,false)
-  b.position.copy(base.worldToLocal(vec(x,y,z).multiplyScalar(.01)))
-  base.add(b)
-  ids[name]=bones.push(b)-1
-}
+const {joint,bind,save}=wildlifeRig('Roe',.92,.23)
 joint('Spine','',0,62,0)
 joint('Chest','Spine',0,62,14)
 joint('Neck','Chest',0,70,30)
@@ -36,10 +22,7 @@ for(const s of [-1,1]){
     joint(id+'Foot',id+'Cannon',x,5.5,fore?25.5:-32)
   }
 }
-root.updateMatrixWorld(true)
-const rig=new Skeleton(bones)
-const coat=new MeshStandardMaterial({vertexColors:true,roughness:.92})
-const gloss=new MeshStandardMaterial({vertexColors:true,roughness:.23})
+
 const mix=(a,b,t)=>col(a).lerp(col(b),clamp(t))
 const smooth=t=>clamp(t)**2*(3-2*clamp(t))
 const spot=(p,y,z,w,h)=>bell(p.y-y,h)*bell(p.z-z,w)
@@ -185,20 +168,9 @@ for(const far of [false,true]){
     limbs(far,s,side+'H',false)
     face(far,s,side)
   }
-  for(const [material,{p,f,c,uv,seams,regions}] of parts){
-    const g=new BufferGeometry()
-    g.setAttribute('position',new Float32BufferAttribute(p,3))
-    g.setAttribute('color',new Float32BufferAttribute(c,3))
-    g.setAttribute('uv',new Float32BufferAttribute(uv,2))
-    g.setIndex(f)
-    g.computeVertexNormals()
-    const n=g.attributes.normal
-    for(const [a,b] of seams){
-      const normal=vec(n.getX(a)+n.getX(b),n.getY(a)+n.getY(b),n.getZ(a)+n.getZ(b)).normalize()
-      for(const i of [a,b])n.setXYZ(i,normal.x,normal.y,normal.z)
-    }
+  bind(far,weights,(p,n)=>{
     // Continue the haunch and scapula normals across the inset limb lofts.
-    if(material==='Fur') for(let i=0;i<p.length/3;i++){
+    for(let i=0;i<p.length/3;i++){
       const x=p[3*i]*100,y=p[3*i+1]*100,z=p[3*i+2]*100
       const k=smooth((y-42)/10)*smooth((75-y)/5)*smooth((Math.abs(x)-4)/4)*smooth((38-Math.abs(z))/7)
       if(!k)continue
@@ -207,27 +179,6 @@ for(const far of [false,true]){
       const v=vec(n.getX(i),n.getY(i),n.getZ(i)).lerp(blended,k*.92).normalize()
       n.setXYZ(i,v.x,v.y,v.z)
     }
-    const indices=[],influence=[]
-    let r=0
-    for(let i=0;i<p.length/3;i++){
-      if(regions[r+1]?.start===i)r++
-      const [a,b,t]=weights(regions[r].name,p[i*3+1]*100,p[i*3+2]*100,uv[i*2+1])
-      if(ids[a]==null || ids[b]==null || !Number.isFinite(t))throw Error('Invalid joint '+a)
-      indices.push(ids[a],ids[b],0,0)
-      influence.push(1-t,t,0,0)
-    }
-    g.setAttribute('skinIndex',new Uint16BufferAttribute(indices,4))
-    g.setAttribute('skinWeight',new Float32BufferAttribute(influence,4))
-    const mesh=new SkinnedMesh(g,material==='Fur'?coat:gloss)
-    mesh.name=(far?'Far':'Near')+material
-    root.add(mesh)
-    mesh.bind(rig)
-    console.log(mesh.name,f.length/3,'triangles')
-  }
+  })
 }
-// GLTFExporter only uses the binary reader for this texture-free asset.
-globalThis.FileReader=class {
-  async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend()}
-}
-const data=await new GLTFExporter().parseAsync(root,{binary:true})
-writeFileSync('public/assets/wildlife/roe.glb',new Uint8Array(data))
+await save('public/assets/wildlife/roe.glb')

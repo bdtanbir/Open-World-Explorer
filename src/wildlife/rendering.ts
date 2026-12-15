@@ -47,7 +47,7 @@ export function disposeRig(root:Object3D) {
 
 // The loaded template owns geometry, materials and maps. Each clone owns
 // only its joint transforms and GPU bone palettes.
-export class DeerAsset {
+export class WildlifeAsset {
   private map=coatTexture()
   private coats:MeshStandardMaterial[]=[]
   constructor(private source:Object3D) {
@@ -63,28 +63,24 @@ export class DeerAsset {
     }
   }
 
-  create(index:number) {
+  protected instance(index:number,near:number,shadow:number,radius:number) {
     const root=clone(this.source)
     const meshes=skins(root)
     const variation=(.37+index*.618034)%1
-    const buck=index%2===0
-    root.scale.setScalar((buck?1.015:.958)+.045*(variation-.5))
-    root.getObjectByName('Crown')!.scale.setScalar(buck?.84+variation*.25:.0001)
     for(const mesh of meshes){
       // Include the reach of a bounding leg without recomputing skinned bounds.
-      mesh.boundingSphere=new Sphere(new Vector3(0,.6,.08),1.2)
+      mesh.boundingSphere=new Sphere(new Vector3(0,radius/2,0),radius)
       mesh.receiveShadow=true
       if(mesh.name.endsWith('Fur')) mesh.material=this.coats[index%this.coats.length]
     }
-    const animator=new DeerAnimator(root,variation)
     function detail(distance:number) {
       for(const mesh of meshes){
-        mesh.visible=mesh.name.startsWith('Near')===(distance<22)
-        mesh.castShadow=distance<17
+        mesh.visible=mesh.name.startsWith('Near')===(distance<near)
+        mesh.castShadow=distance<shadow
       }
     }
     detail(0)
-    return {root,animator,detail}
+    return {root,variation,detail}
   }
 
   dispose() {
@@ -94,6 +90,16 @@ export class DeerAsset {
     for(const material of new Set(meshes.flatMap(m=>m.material))) material.dispose()
     for(const coat of this.coats) coat.dispose()
     this.map.dispose()
+  }
+}
+
+export class DeerAsset extends WildlifeAsset {
+  create(index:number){
+    const {root,variation,detail}=this.instance(index,22,17,1.2)
+    const buck=index%2===0
+    root.scale.setScalar((buck?1.015:.958)+.045*(variation-.5))
+    root.getObjectByName('Crown')!.scale.setScalar(buck?.84+variation*.25:.0001)
+    return {root,detail,animator:new DeerAnimator(root,variation)}
   }
 }
 

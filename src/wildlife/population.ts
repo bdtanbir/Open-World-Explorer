@@ -1,3 +1,4 @@
+import { RabbitBehavior } from './rabbitBehavior'
 import { DeerResponse } from './response'
 import { DeerRoutine } from './routine'
 import { GroundMotion, type GroundWorld } from './movement'
@@ -17,6 +18,7 @@ export type Territory = Location & { id:string, species:Resident, radius:number,
 export interface Individual extends Animal {
   species: Resident
   motion?: GroundMotion
+  rabbit?: RabbitBehavior
   routine?: DeerRoutine
   response?: DeerResponse
   home: Territory
@@ -180,6 +182,22 @@ export class Population {
         }
         return false
       },()=>this.grid.move(item,animal.position))
+      if(species==='rabbit'){
+        const rabbit=new RabbitBehavior(animal,world,wildlifeRandom(Math.imul(seed,0x9e3779b1)),source=>{
+          this.grid.nearby(item,6,neighbors)
+          for(const other of neighbors){
+            if(other!==item && this.active.has(other.animal))other.animal.rabbit?.hear(source)
+          }
+        },goal=>{
+          this.grid.nearby(goal,1,neighbors)
+          return neighbors.some(other=>other!==item && other.animal.species==='rabbit' &&
+            distanceSq(goal,other)<distanceSq(item,other))
+        })
+        animal.rabbit=rabbit
+        animal.update=(dt,env,tier)=>{
+          if(tier!=='dormant')rabbit.update(dt,hour(),env.player)
+        }
+      }
       if(species==='deer'){
         const group=groups.get(animal.home.id)??[]
         for(const member of group){
@@ -234,6 +252,10 @@ export class Population {
     this.active.clear()
     for (const animal of this.residents) {
       delete animal.motion
+      if(animal.rabbit){
+        delete animal.rabbit
+        delete animal.update
+      }
       if(animal.routine){
         delete animal.response
         delete animal.routine

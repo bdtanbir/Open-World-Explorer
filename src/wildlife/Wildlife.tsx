@@ -1,3 +1,4 @@
+import { RabbitAsset,rabbitGroup } from './rabbitRendering'
 import { useRuntime } from '../runtime'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DeerAsset, deerHerd } from './rendering'
@@ -56,6 +57,12 @@ export function Wildlife({height,solids,player}:Props) {
     let elapsed=.25
     let overlay:ReturnType<typeof import('./diagnostics').createOverlay> | undefined
     let disposed=false
+    let rabbits:ReturnType<typeof rabbitGroup> | undefined
+    new GLTFLoader().load('/assets/wildlife/rabbit.glb',gltf=>{
+      const asset=new RabbitAsset(gltf.scene)
+      if(disposed) asset.dispose()
+      else rabbits=rabbitGroup(asset,population,scene)
+    })
     let herd:ReturnType<typeof deerHerd> | undefined
     new GLTFLoader().load('/assets/wildlife/roe.glb',gltf=>{
       const asset=new DeerAsset(gltf.scene)
@@ -75,12 +82,14 @@ export function Wildlife({height,solids,player}:Props) {
         frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
         population.refresh(player.position,visible)
         if (import.meta.env.DEV) {
+          if(rabbits) canvas.dataset.rabbits=JSON.stringify(rabbits.diagnostics())
           if(herd) canvas.dataset.deer=JSON.stringify(herd.diagnostics())
           canvas.dataset.wildlife=JSON.stringify({...manager.diagnostics(),total:population.residents.length})
         }
       }
       manager.advance(dt)
       manager.updateVisuals()
+      rabbits?.update(dt,player.position)
       herd?.update(dt,player.position)
       overlay?.draw(camera,player.position)
     }
@@ -88,10 +97,12 @@ export function Wildlife({height,solids,player}:Props) {
       disposed=true
       frame.current=null
       overlay?.dispose()
+      rabbits?.dispose()
       herd?.dispose()
       population.dispose()
       manager.dispose()
       if (import.meta.env.DEV) {
+        delete canvas.dataset.rabbits
         delete canvas.dataset.deer
         delete canvas.dataset.wildlife
       }
