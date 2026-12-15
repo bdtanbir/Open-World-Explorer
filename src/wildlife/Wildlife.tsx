@@ -59,6 +59,21 @@ export function Wildlife({height,solids,player}:Props) {
     let elapsed=.25
     let overlay:ReturnType<typeof import('./diagnostics').createOverlay> | undefined
     let disposed=false
+    let studio:ReturnType<typeof import('./FlightStudio').createFlightStudio> | undefined
+    if(import.meta.env.DEV && new URLSearchParams(location.search).has('flight')){
+      import('./FlightStudio').then(({createFlightStudio})=>{
+        if(disposed)return
+        const sphere=new rapier.Ball(1)
+        studio=createFlightStudio(canvas,scene,height,solids,player,sample,population,(x,y,z,r)=>{
+          sphere.radius=r
+          return !!world.intersectionWithShape({x,y,z},rotation,sphere,rapier.QueryFilterFlags.ONLY_FIXED,
+            undefined,undefined,undefined,collider=>{
+              const origin=collider.parent()?.translation()
+              return !!origin && (origin.x!==0 || origin.y!==0 || origin.z!==0)
+            })
+        })
+      })
+    }
     let squirrels:ReturnType<typeof squirrelGroup> | undefined
     new GLTFLoader().load('/assets/wildlife/squirrel.glb',gltf=>{
       const asset=new SquirrelAsset(gltf.scene)
@@ -109,11 +124,13 @@ export function Wildlife({height,solids,player}:Props) {
       foxes?.update(dt,player.position)
       rabbits?.update(dt,player.position)
       herd?.update(dt,player.position)
+      studio?.update(dt,camera)
       overlay?.draw(camera,player.position)
     }
     return ()=>{
       disposed=true
       frame.current=null
+      studio?.dispose()
       overlay?.dispose()
       squirrels?.dispose()
       foxes?.dispose()

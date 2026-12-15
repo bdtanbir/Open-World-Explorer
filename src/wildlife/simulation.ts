@@ -1,4 +1,4 @@
-import type { Animal, AnimalId, Environment, Tier } from './types'
+import type { Animal, Environment, Tier } from './types'
 
 export function wildlifeRandom(seed:number) {
   let state = seed >>> 0
@@ -11,10 +11,13 @@ export function wildlifeRandom(seed:number) {
 const hz = 20
 const maxSteps = 5
 const intervals = {near:1, mid:2, far:8, dormant:40}
-type Entry = { animal:Animal, tier:Tier, elapsed:number }
+// A separate diagnostic simulation can use its own identities without
+// adding synthetic entries to the game's species or population registries.
+type Actor = Omit<Animal,'id'|'species'> & {readonly id:string,readonly species:string}
+type Entry = { animal:Actor, tier:Tier, elapsed:number }
 
-export class WildlifeSimulation {
-  private readonly entries = new Map<AnimalId,Entry>()
+export class WildlifeSimulation<T extends Actor=Animal> {
+  private readonly entries = new Map<string,Entry>()
   private readonly environment: Environment
   private fraction = 0
   private ticks = 0
@@ -24,7 +27,7 @@ export class WildlifeSimulation {
     this.environment = {player,sample,random:wildlifeRandom(seed)}
   }
 
-  register(animal:Animal) {
+  register(animal:T) {
     if (this.disposed) throw new Error('Wildlife simulation disposed')
     if (!animal.id.startsWith(animal.species+':') || this.entries.has(animal.id)) {
       throw new Error('Invalid or duplicate animal ID: '+animal.id)

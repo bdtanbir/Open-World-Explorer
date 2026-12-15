@@ -66,7 +66,7 @@ function App() {
         {!islandMode && <Range />}
         <Suspense fallback={null}><Simulation /></Suspense>
       </Canvas>
-      <Hud />
+      {import.meta.env.DEV && new URLSearchParams(location.search).has('flight') ? null : <Hud />}
     </main>
   )
 }

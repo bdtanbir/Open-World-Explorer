@@ -17,6 +17,15 @@ export class HomeGrid<T extends Location> {
     else this.buckets.set(key,[item])
   }
 
+  remove(item:T) {
+    const key=keyOf(item)
+    const bucket=this.buckets.get(key)
+    if(!bucket)return
+    const i=bucket.indexOf(item)
+    if(i!==-1)bucket.splice(i,1)
+    if(!bucket.length)this.buckets.delete(key)
+  }
+
   move(item:T,position:Location) {
     const old=keyOf(item)
     item.x=position.x

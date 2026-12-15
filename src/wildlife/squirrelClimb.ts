@@ -1,3 +1,4 @@
+import { branchGeometry } from './branchGeometry'
 import { Euler,Quaternion,Vector3 } from 'three'
 import type { Solid } from '../island/scenery'
 import type { Individual } from './population'
@@ -14,14 +15,9 @@ export function climbSites(animal:Individual,world:GroundWorld,solids:readonly S
   const sites=[]
   for(const tree of solids){
     if(!tree.tree || !tree.limbs || tree.angle===undefined || distanceSq(tree,animal.home)>25)continue
-    const scale=tree.radius/.27,origin=new Vector3(tree.x,tree.y,tree.z)
-    const transform=(point:Vector3)=>point.clone().multiplyScalar(scale).applyAxisAngle(up,tree.angle!).add(origin)
     for(const limb of tree.limbs){
-      const a=transform(limb.start),b=transform(limb.end)
-      const direction=b.clone().sub(a)
-      const length=direction.length()
-      const horizontal=Math.hypot(direction.x,direction.z)
-      if(horizontal<tree.radius+.29 || direction.y>horizontal*1.65 || limb.base*scale<.026)continue
+      const {a,origin,direction,horizontal,branch,trunk,radius}=branchGeometry(tree,limb)
+      if(horizontal<tree.radius+.29 || direction.y>horizontal*1.65 || radius(0)<.026)continue
       const outward=direction.clone().setY(0).normalize()
       // Approach beside the fork to avoid passing through the branch.
       const normal=outward.clone().applyAxisAngle(up,.94)
@@ -30,18 +26,8 @@ export function climbSites(animal:Individual,world:GroundWorld,solids:readonly S
       if(!sample?.suitable || sample.bank<1 || sample.slope>.5 || sample.rock<.45 ||
         Math.abs(sample.y-tree.y)>.49 || distanceSq(base,animal.home)>animal.home.radius**2)continue
       base.y=sample.y
-      const trunkTop=transform(limb.trunk)
-      const bottom=origin.clone().addScaledVector(up,-.55*scale)
-      function trunk(y:number){
-        const f=(y-bottom.y)/(trunkTop.y-bottom.y)
-        return bottom.clone().lerp(trunkTop,f).addScaledVector(normal,(.29-.11*f)*scale)
-      }
-      const low=trunk(base.y+.4),high=trunk(a.y+.05)
+      const low=trunk(base.y+.4,normal),high=trunk(a.y+.05,normal)
       if(high.y-low.y<.65)continue
-      const branchNormal=up.clone().addScaledVector(direction,-direction.y/(length*length)).normalize()
-      function branch(t:number){
-        return a.clone().lerp(b,t).addScaledVector(branchNormal,scale*(limb.base+(limb.tip-limb.base)*t))
-      }
       const fork=branch((tree.radius+.06)/horizontal)
       const perch=branch(Math.min(.84,(tree.radius+.8)/horizontal))
       if(fork.distanceTo(perch)<.15 || distanceSq(perch,animal.home)>animal.home.radius**2)continue
