@@ -47,7 +47,21 @@ export function camp(b:Workshop){
     const a=tau*i/15
     const x=cx+.78*sin(a),z=cz+.78*cos(a)
     const rock=new IcosahedronGeometry(.215+b.random()*.085,0).scale(.94,.73,1)
-    b.add(rock,'stone',i%3?'#8a7363':'#595456',[x,b.ground(x,z)+.078,z],[a,a,0],true)
+    b.add(rock,'stone',i%3?'#8a7363':'#595456',[x,b.ground(x,z)+.078,z],[a,a,0])
+  }
+  // Adjacent faceted stones deflect the capsule in opposing directions.
+  // Give the hearth a continuous low rim, with a flat face on each axis.
+  // Keep it in the same interactive mesh as the tripod and kettle.
+  const rim=Array.from({length:16},(_,i):Point=>{
+    const angle=tau*(i+.5)/16
+    const x=cx+sin(angle),z=cz+cos(angle)
+    return [x,b.ground(x,z)+.35,z]
+  })
+  for(const [i,a] of rim.entries()){
+    const next=rim[(i+1)%rim.length]
+    const foot:Point=[a[0],a[1]-.5,a[2]]
+    const end:Point=[next[0],next[1]-.5,next[2]]
+    b.structure.push(...foot,...end,...a, ...a,...end,...next, cx,gy+.35,cz,...a,...next)
   }
   for(let i=0;i<9;i++){
     const a=tau*i/9
