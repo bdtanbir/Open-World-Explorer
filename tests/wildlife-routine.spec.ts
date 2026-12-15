@@ -13,8 +13,10 @@ for(const hour of [14,22]){
   test('island feeding, shoreline and bedding at hour '+hour,()=>{
     const player=createPlayerSnapshot(), manager=new WildlifeSimulation(player,sample)
     const animals=distribute(sample,11107).filter(a=>a.species==='deer').slice(4)
-    const population=new Population(manager,animals,{height,sample,structure:()=>false},()=>hour)
+    const population=new Population(manager,animals,{height,sample,structure:()=>false,visible:()=>false},()=>hour)
+    // Keep the silent, hidden observer clear of direct contact.
     Object.assign(player.position,animals[0].position)
+    player.position.y+=6
     population.refresh(player.position,()=>false)
     const history=animals.map(()=>['wander'])
     const needs=animals.map(a=>({...a.routine!.needs}))
@@ -61,8 +63,10 @@ test('moderate hunger prompts grazing at dawn and dusk, while a fed deer keeps e
   function firstStop(hour:number,hunger:number){
     const player=createPlayerSnapshot(), manager=new WildlifeSimulation(player,sample)
     const animals=distribute(sample,11107).filter(a=>a.species==='deer').slice(4,6)
-    const population=new Population(manager,animals,{height,sample,structure:()=>false},()=>hour)
+    const population=new Population(manager,animals,{height,sample,structure:()=>false,visible:()=>false},()=>hour)
+    // Keep the silent, hidden observer clear of direct contact.
     Object.assign(player.position,animals[0].position)
+    player.position.y+=6
     population.refresh(player.position,()=>false)
     const routine=animals[0].routine!
     Object.assign(routine.needs,{hunger,thirst:.1,fatigue:.1})

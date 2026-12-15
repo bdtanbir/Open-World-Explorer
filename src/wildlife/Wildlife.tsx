@@ -30,8 +30,14 @@ export function Wildlife({height,solids,player}:Props) {
     // the origin, which is sampled directly, and never create animal colliders.
     const probe=new rapier.Ball(1)
     const rotation={x:0,y:0,z:0,w:1}
+    const ray=new rapier.Ray({x:0,y:0,z:0},{x:0,y:0,z:0})
     const population=new Population(manager,distribute(sample,manager.seed),{
       height,sample,
+      visible(from,to,eye){
+        Object.assign(ray.origin,{x:from.x,y:from.y+eye,z:from.z})
+        Object.assign(ray.dir,{x:to.x-from.x,y:to.y+.5-ray.origin.y,z:to.z-from.z})
+        return !world.castRay(ray,1,true,rapier.QueryFilterFlags.ONLY_FIXED)
+      },
       structure(x,y,z,radius) {
         probe.radius=radius
         return !!world.intersectionWithShape({x,y:y+radius,z},rotation,probe,

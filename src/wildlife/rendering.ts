@@ -113,13 +113,16 @@ export function deerHerd(asset:DeerAsset,population:Population,scene:Object3D,he
         model.root.visible=population.isActive(animal)
         if(!model.root.visible) continue
         model.detail(d)
-        model.animator.update(pose,height,dt,animal.routine?.posture)
+        const state=animal.response!.state
+        model.animator.update(pose,height,dt,state==='calm' ? animal.routine?.posture :
+          state==='alert' || state==='retreat' ? 'alert' : 'stand',animal.response!.look)
       }
     },
     diagnostics(){
       return herd.filter(({model})=>model.root.visible).map(({animal,model})=>{
         const {x,y,z,heading,speed,distance}=animal.motion!.pose
-        return {id:animal.id,state:animal.routine?.state,needs:animal.routine?.needs,x,y,z,heading,speed,distance,phase:model.animator.phase,
+        return {id:animal.id,state:animal.response!.state==='calm' ? animal.routine?.state : animal.response!.state,
+          fear:animal.response!.fear,needs:animal.routine?.needs,x,y,z,heading,speed,distance,phase:model.animator.phase,
           hooves:model.animator.legs.map(leg=>leg.lift)}
       })
     },

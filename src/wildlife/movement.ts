@@ -9,9 +9,11 @@ import type { Environment, Point } from './types'
 export interface GroundWorld {
   height(x:number,z:number):number
   sample:Environment['sample']
+  visible?(from:Point,to:Readonly<Point>,eye:number):boolean
   structure(x:number,y:number,z:number,radius:number):boolean
 }
 
+const escapeAcceleration=5.5
 const angles=[0,.48,-.48,.94,-.94,1.42,-1.42,2.1,-2.1,Math.PI]
 const wrap=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle))
 const clamp=(n:number,limit:number)=>Math.max(-limit,Math.min(limit,n))
@@ -42,6 +44,8 @@ export class GroundMotion {
   private blocked=false
   private readonly safe:Location
   recoveries=0
+  private reacting=false
+  private escapeSpeed=0
   private bankApproach=false
   holding=false
   get idle() { return !this.target && this.speed===0 }
@@ -101,6 +105,25 @@ export class GroundMotion {
     return true
   }
 
+  // Interrupt a route without snapping the current velocity or yaw.
+  respond(yaw:number,speed:number) {
+    if(!this.reacting){
+      this.target=undefined
+      this.retry=this.stalled=0
+      this.bankApproach=false
+      this.blocked=false
+      this.holding=false
+      this.reacting=true
+    }
+    this.escapeSpeed=speed
+    this.desired=yaw
+  }
+
+  resume() {
+    this.reacting=false
+    this.blocked=false
+  }
+
   private choose() {
     const p=this.position
     if (distance(p,this.home)>.88*this.home.radius && distance(p,this.origin)>1 &&
@@ -127,6 +150,21 @@ export class GroundMotion {
   }
 
   steer() {
+    if(this.reacting){
+      if(!this.escapeSpeed) return
+      // Probe to at least braking distance. Prefer a clear lateral exit
+      // over turning back toward the disturbance.
+      const ahead=1.1+this.speed*this.speed/(2*escapeAcceleration)
+      for(const angle of angles){
+        const yaw=this.desired+angle*this.side
+        if(!this.clear(yaw,ahead)) continue
+        this.desired=yaw
+        this.blocked=false
+        return
+      }
+      this.blocked=true
+      return
+    }
     if (this.holding || this.retry>0) return
     if (this.stalled>3) {
       this.recoveries++
@@ -161,23 +199,25 @@ export class GroundMotion {
     this.previousSpeed=this.speed
     this.stride=0
     this.retry=Math.max(0,this.retry-dt)
-    if (!this.target) {
+    if (!this.target && !this.reacting) {
       if(this.holding) this.heading+=clamp(wrap(this.desired-this.heading),dt*profile.turn)
       this.speed=0
       return
     }
-    const gap=distance(p,this.target)
+    const gap=this.target ? distance(p,this.target) : Infinity
     if (gap<this.remaining-.08) {
       this.remaining=gap
       this.stalled=0
-    } else this.stalled+=dt
+    } else if(!this.reacting) this.stalled+=dt
     const turn=wrap(this.desired-this.heading)
-    const rate=this.speed<.25 ? profile.turn : Math.min(profile.turn,this.speed/profile.turnRadius)
+    const walkTurn=this.speed<.25 ? profile.turn : Math.min(profile.turn,this.speed/profile.turnRadius)
+    const rate=this.reacting ? (this.escapeSpeed ? 3.4 : 1.8) : walkTurn
     this.heading+=clamp(turn,dt*rate)
     const stopDistance=this.bankApproach ? .035 : .16
     const braking=Math.sqrt(2*profile.acceleration*Math.max(0,gap-stopDistance))
-    const wanted=this.blocked ? 0 : Math.min(braking,this.cruise*Math.max(0,Math.cos(turn))**2)
-    this.speed+=clamp(wanted-this.speed,profile.acceleration*dt)
+    const cruise=this.reacting ? this.escapeSpeed : this.cruise
+    const wanted=this.blocked ? 0 : Math.min(braking,cruise*Math.max(0,Math.cos(turn))**2)
+    this.speed+=clamp(wanted-this.speed,(this.reacting ? escapeAcceleration : profile.acceleration)*dt)
     if (gap<stopDistance+.02 && this.speed<.001) {
       this.speed=0
       this.target=undefined

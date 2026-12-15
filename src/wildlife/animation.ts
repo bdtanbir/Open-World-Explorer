@@ -160,6 +160,7 @@ export class DeerAnimator {
   private rest=0
   private lower=0
   private alert=0
+  private look=0
   private drinking=0
   phase:number
 
@@ -175,7 +176,7 @@ export class DeerAnimator {
     this.legs=['LF','RF','LH','RH'].map(id=>new Leg(root,id))
   }
 
-  update(p:GroundPose,height:Height,delta:number,posture:Posture='stand') {
+  update(p:GroundPose,height:Height,delta:number,posture:Posture='stand',look=0) {
     const dt=clamp(delta,0,.1)
     const travel=Math.max(0,p.distance-(this.previousDistance??p.distance))
     const yaw=this.previousDistance===undefined ? 0 : p.heading-this.previousHeading
@@ -190,6 +191,7 @@ export class DeerAnimator {
     this.rest=damp(this.rest,posture==='rest'||posture==='sleep'?1:0,3,dt)
     this.lower=damp(this.lower,posture==='graze'||posture==='drink'?1:0,3.2,dt)
     this.drinking=damp(this.drinking,posture==='drink'?1:0,4,dt)
+    this.look=damp(this.look,look,5,dt)
     this.alert=damp(this.alert,posture==='alert'?1:0,5,dt)
     const stride=(.82+.28*this.trot+.57*this.run)*this.root.scale.x
     this.phase=(this.phase+(travel+Math.abs(yaw)*.26)/stride)%1
@@ -206,9 +208,9 @@ export class DeerAnimator {
     this.chest.scale.x=1+.018*breath
     this.chest.rotation.x=.009*breath
     this.neck.rotation.set(.038*sin(gait*2)*moving+.025*breath+1.93*this.lower-.32*this.drinking+.63*this.sleep+.36*this.run-.18*this.alert,
-      1.48*this.sleep+.14*this.turn+.084*sin(t*.91),0,'YXZ')
+      1.48*this.sleep+.63*this.look+.14*this.turn+.084*sin(t*.91),0,'YXZ')
     this.head.rotation.set(-.02*breath+.048*sin(t*1.27)-1.11*this.lower+.38*this.sleep-.24*this.run+.1*this.alert+.075*this.drinking,
-      .165*sin(.74*t)+.068*sin(1.43*t)+this.turn*.1,.045*sin(.91*t))
+      .37*this.look+(1-.85*this.alert)*(.165*sin(.74*t)+.068*sin(1.43*t))+this.turn*.1,.045*sin(.91*t))
     this.jaw.rotation.x=.055*this.lower*(1+lerp(sin(t*6+.6*sin(t*1.7)),sin(t*4),this.drinking))
     for(let i=0;i<2;i++){
       const flick=Math.max(0,sin(t*(i?2.6:2.1)+i*2))**24

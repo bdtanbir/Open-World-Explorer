@@ -191,6 +191,8 @@ test('moving across a grid cell changes reactivation location without reseeding'
   const {animal,world}=fixture(flat,[],47,130)
   const player=createPlayerSnapshot()
   Object.assign(player.position,animal.position)
+  // Keep the player behind the travel corridor so this tests grid movement.
+  player.position.x-=16
   const manager=new WildlifeSimulation(player,world.sample)
   const population=new Population(manager,[animal],world)
   population.refresh(player.position,()=>false)

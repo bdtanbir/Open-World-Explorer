@@ -1,3 +1,4 @@
+import { DeerResponse } from './response'
 import { DeerRoutine } from './routine'
 import { GroundMotion, type GroundWorld } from './movement'
 import { starts } from '../island/starts'
@@ -17,6 +18,7 @@ export interface Individual extends Animal {
   species: Resident
   motion?: GroundMotion
   routine?: DeerRoutine
+  response?: DeerResponse
   home: Territory
 }
 
@@ -180,7 +182,19 @@ export class Population {
       if(species==='deer'){
         const routine=new DeerRoutine(animal,animal.motion,world,wildlifeRandom(seed^0xabcde))
         animal.routine=routine
-        animal.update=(dt,_,tier)=>{ if(tier!=='dormant') routine.update(dt,hour()) }
+        const response=new DeerResponse(animal.position,animal.motion,routine,world,(source,strong)=>{
+          this.grid.nearby(item,strong ? 13 : 9,neighbors)
+          for(const other of neighbors){
+            if(other!==item && this.active.has(other.animal)) other.animal.response?.hear(source,strong)
+          }
+        },wildlifeRandom(seed^0x237bc)())
+        animal.response=response
+        animal.update=(dt,env,tier)=>{
+          if(tier==='dormant') return
+          const now=hour()
+          response.update(dt,now,env.player)
+          routine.update(dt,now,response.state!=='calm')
+        }
       }
     }
   }
@@ -213,6 +227,7 @@ export class Population {
     for (const animal of this.residents) {
       delete animal.motion
       if(animal.routine){
+        delete animal.response
         delete animal.routine
         delete animal.update
       }

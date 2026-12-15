@@ -61,13 +61,18 @@ export class DeerRoutine {
     return false
   }
 
-  update(dt:number,hour:number){
+  resume(){
+    this.enter('wander',2+this.random()*4)
+  }
+
+  update(dt:number,hour:number,interrupted=false){
     const n=this.needs, state=this.state
     const night=hour<5 || hour>=20
     const twilight=!night && (hour<8 || hour>=17)
     n.hunger=bound(n.hunger+dt*(state==='graze'?-.065:twilight?.011:.007))
     n.thirst=bound(n.thirst+dt*(state==='drink'?-.1:state==='graze'?-.009:.006))
     n.fatigue=bound(n.fatigue+dt*(state==='sleep'?-.035:state==='rest'?-.029:night?.012:.005))
+    if(interrupted) return
     this.remaining-=dt
     this.retryWater-=dt
     if(this.remaining>0) return
