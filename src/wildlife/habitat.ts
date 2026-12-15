@@ -1,3 +1,4 @@
+import type { Preference } from './species'
 import { coast, extent, waterways, woodland } from '../island/terrain'
 import type { Solid } from '../island/scenery'
 import { sheltered, sites } from '../landmarks/sites'
@@ -53,5 +54,30 @@ export function createHabitat(height:(x:number,z:number)=>number, solids:readonl
     // Grade 1 is the controller's 45 degree limit. Water level is zero.
     const suitable = y>0 && slope<1 && !excluded && tree>0 && rock>0
     return {y,slope,woodland:woodland(x,z),shore,bank,tree,rock,excluded,suitable}
+  }
+}
+
+export type HabitatSample = NonNullable<ReturnType<ReturnType<typeof createHabitat>>>
+
+// Positive scores rank viable sites. The signed bank and shore fields are
+// procedural masks, so also check the physical bed against the water plane.
+export function affinity(p:Preference,h:HabitatSample):number {
+  if (h.excluded || h.y>p.maxHeight || h.slope>p.maxGrade ||
+      Math.min(h.tree,h.rock)<p.clearance) return 0
+  if (p.habitat==='surface' || p.habitat==='channel') {
+    if (h.shore<14 || h.bank> -1.5 || h.y>-.32) return 0
+    if (p.habitat==='surface') return h.bank>=-14 ? 1-Math.abs(h.bank+6)/16 : 0
+    return h.y<=-.46 ? -h.y : 0
+  }
+  if (!h.suitable || h.y<.2 || h.bank<1) return 0
+  if (p.habitat==='coast') return h.shore>=0 && h.shore<13 && h.tree>3 ? 1-h.shore/16 : 0
+  if (h.shore<12 || h.y<1) return 0
+  const cover=h.woodland
+  switch (p.habitat) {
+    case 'edge': return cover>.15 && cover<.8 ? 1-Math.abs(cover-.45)+.3/(1+h.bank/30) : 0
+    case 'clearing': return cover<.58 ? 1-Math.abs(cover-.24)-h.slope : 0
+    case 'cover': return cover>.46 || h.rock<4 ? .5+cover+(8-h.rock)/16 : 0
+    case 'trunk': return cover>.48 && h.tree<2.8 ? cover+(3-h.tree)/4 : 0
+    case 'woodland': return cover>.3 && h.tree<7 ? .6+cover/2 : 0
   }
 }

@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { useFrame, useThree, type RootState } from '@react-three/fiber'
+import { Frustum, Matrix4, Sphere } from 'three'
 import type { Solid } from '../island/scenery'
 import { createHabitat } from './habitat'
+import { distribute, Population } from './population'
 import { WildlifeSimulation } from './simulation'
-import type { PlayerSnapshot } from './types'
+import type { PlayerSnapshot, Point } from './types'
 
 interface Props {
   height: (x:number,z:number)=>number
@@ -13,27 +15,49 @@ interface Props {
 
 export function Wildlife({height,solids,player}:Props) {
   const canvas = useThree(state=>state.gl.domElement)
-  const simulation = useRef<WildlifeSimulation | null>(null)
+  const frame = useRef<((state:RootState,dt:number)=>void) | null>(null)
+  useFrame((state,dt)=>frame.current?.(state,dt))
   useEffect(()=>{
-    const manager = new WildlifeSimulation(player,createHabitat(height,solids))
-    simulation.current = manager
+    const sample=createHabitat(height,solids)
+    const manager=new WildlifeSimulation(player,sample)
+    const population=new Population(manager,distribute(sample,manager.seed))
+    const frustum=new Frustum(), matrix=new Matrix4(), bounds=new Sphere()
+    bounds.radius=2
+    const visible=(p:Point)=>{
+      bounds.center.set(p.x,p.y,p.z)
+      return frustum.intersectsSphere(bounds)
+    }
+    let elapsed=.25
+    let overlay:ReturnType<typeof import('./diagnostics').createOverlay> | undefined
+    let disposed=false
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('territories')) {
+      import('./diagnostics').then(({createOverlay})=>{
+        if (!disposed) overlay=createOverlay(canvas,population,sample)
+      })
+    }
+    frame.current=({camera},dt)=>{
+      elapsed+=dt
+      if (elapsed>=.25) {
+        elapsed=0
+        camera.updateMatrixWorld()
+        frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+        population.refresh(player.position,visible)
+        if (import.meta.env.DEV) {
+          canvas.dataset.wildlife=JSON.stringify({...manager.diagnostics(),total:population.residents.length})
+        }
+      }
+      manager.advance(dt)
+      manager.updateVisuals()
+      overlay?.draw(camera,player.position)
+    }
     return ()=>{
-      simulation.current = null
+      disposed=true
+      frame.current=null
+      overlay?.dispose()
+      population.dispose()
       manager.dispose()
       if (import.meta.env.DEV) delete canvas.dataset.wildlife
     }
   },[height,solids,player,canvas])
-
-  const elapsed = useRef(0)
-  useFrame((_,dt)=>{
-    const manager = simulation.current
-    if (!manager) return
-    manager.advance(dt)
-    manager.updateVisuals()
-    if (import.meta.env.DEV && (elapsed.current+=dt)>=.25) {
-      elapsed.current=0
-      canvas.dataset.wildlife = JSON.stringify(manager.diagnostics())
-    }
-  })
   return null
 }

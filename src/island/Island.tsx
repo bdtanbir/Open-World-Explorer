@@ -2,9 +2,9 @@ import { Wildlife } from '../wildlife/Wildlife'
 import { createPlayerSnapshot } from '../wildlife/types'
 import {useMapSource} from '../map/source'
 import { Discoveries } from './Discoveries'
-import { discoveries } from './finds'
+import { starts } from './starts'
 import { Landmarks } from '../landmarks/Landmarks'
-import { sites, sheltered } from '../landmarks/sites'
+import { sheltered } from '../landmarks/sites'
 import { Targets } from '../interaction/targets'
 import { sceneryInteraction } from './interactions'
 import { useEffect, useMemo } from 'react'
@@ -23,12 +23,6 @@ import { swimWeight } from './waterSurface'
 import { Water } from './Water'
 
 const groveFocus = new Vector3(60,11.32,79)
-const starts: Record<string, [number,number]> = {
-  river: [0,134], summit: [-30,-65], hike: [-30,22], alpine: [-30,-47], lake: [10,53], coast: [0,180], forest: [60,80],
-}
-
-for(const {id,x,z,approach} of sites)starts[id]=[x+approach[0],z+approach[1]]
-for(const {id,x,z} of discoveries)starts[id]=[x-(id==='crystal' ? .62 : .95),z+4]
 
 // Development-only fixed viewpoints for visual regression captures.
 const views = {

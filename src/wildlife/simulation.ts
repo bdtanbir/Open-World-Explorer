@@ -56,7 +56,7 @@ export class WildlifeSimulation {
         // Never replay accumulated dormant time at a higher detail level.
         if (++entry.elapsed >= interval) {
           entry.elapsed = 0
-          animal.update(interval/hz,this.environment,entry.tier)
+          animal.update?.(interval/hz,this.environment,entry.tier)
         }
       }
     }

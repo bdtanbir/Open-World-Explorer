@@ -74,14 +74,14 @@ test('fixed steps, tier changes, stale handles and resource ownership',()=>{
   expect(()=>manager.register(animals[0])).toThrow()
 })
 
-test('island clock tracks walking and jumping without spawning wildlife',async ({page},testInfo)=>{
+test('island clock tracks walking and jumping with a stable island population',async ({page},testInfo)=>{
   const errors:string[]=[]
   page.on('pageerror',error=>errors.push(error.message))
   await page.setViewportSize({width:900,height:540})
   await page.goto('/')
   const canvas = page.locator('canvas')
   const read = async (name:string)=>JSON.parse(await canvas.getAttribute('data-'+name) ?? '{}')
-  await expect.poll(async()=> (await read('wildlife')).count,{timeout:25000}).toBe(0)
+  await expect.poll(async()=> (await read('wildlife')).count,{timeout:25000}).toBeGreaterThan(0)
   await expect.poll(async()=> (await read('motion')).grounded).toBe(true)
   const start = await read('wildlife')
   await page.keyboard.down('w')
@@ -91,6 +91,7 @@ test('island clock tracks walking and jumping without spawning wildlife',async (
   await expect.poll(async()=> (await read('motion')).grounded,{intervals:[50]}).toBe(false)
   await expect.poll(async()=> (await read('motion')).grounded).toBe(true)
   const end = await read('wildlife')
+  expect(end.total).toBe(start.total)
   expect(end.ticks).toBeGreaterThan(start.ticks)
   console.log({start,end,motion:await read('motion')})
   await page.screenshot({path:testInfo.outputPath('island.png')})

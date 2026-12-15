@@ -31,7 +31,7 @@ export interface Animal {
   readonly id: AnimalId
   readonly species: Species
   readonly position: Point
-  update(seconds:number, environment:Environment, tier:Tier): void
+  update?(seconds:number, environment:Environment, tier:Tier): void
   render?(alpha:number, tier:Tier): void
   dispose?(): void
 }

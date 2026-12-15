@@ -1,0 +1,177 @@
+import { starts } from '../island/starts'
+import { discoveries } from '../island/finds'
+import { waterAt } from '../island/waterSurface'
+import { extent } from '../island/terrain'
+import { sites } from '../landmarks/sites'
+import { affinity, type HabitatSample } from './habitat'
+import { wildlifeRandom, type WildlifeSimulation } from './simulation'
+import { preferences, type Resident } from './species'
+import { distanceSq, HomeGrid, type Location } from './spatial'
+import type { Animal, Environment, Point } from './types'
+
+type Candidate = Location & { sample:HabitatSample, region:number }
+export type Territory = Location & { id:string, species:Resident, radius:number, region:number }
+export interface Individual extends Animal {
+  species: Resident
+  home: Territory
+}
+
+// A lake can straddle several regions. Cap each basin separately so one
+// productive lake cannot consume the whole freshwater budget.
+export const basinLimits = {duck:4,trout:8}
+export function basin({x,z}:Location) {
+  return waterAt(x,z).lake>.5 ? (x>60 ? 'eastern' : 'main') : 'river'
+}
+
+export const regionLimit = 12
+export const spawnBuffer = 10
+const regionWidth=64
+const regionsAcross=2*extent/regionWidth
+const protectedStarts=Object.values(starts).map(([x,z])=>({x,z}))
+
+function candidates(sample:Environment['sample'],random:()=>number) {
+  const points:Candidate[]=[]
+  const grid=new HomeGrid<Candidate>()
+  // Exclude every start so switching development viewpoints preserves the seed.
+  for (let z=-extent;z<extent;z+=5) {
+    for (let x=-extent;x<extent;x+=5) {
+      const point={x:x+random()*5,z:z+random()*5}
+      if (point.x**2+point.z**2>(extent-12)**2 || protectedStarts.some(start=>distanceSq(point,start)<spawnBuffer**2) ||
+          discoveries.some(d=>distanceSq(point,d)<4**2) ||
+          sites.some(site=>distanceSq(point,site)<11**2)) continue
+      const h=sample(point.x,point.z)
+      if (!h || h.excluded || h.shore<0) continue
+      const region=Math.floor((point.z+extent)/regionWidth)*regionsAcross+Math.floor((point.x+extent)/regionWidth)
+      const candidate={...point,sample:h,region}
+      points.push(candidate)
+      grid.add(candidate)
+    }
+  }
+  return {points,grid}
+}
+
+function placementHeight(species:Resident,ground:number) {
+  return species==='duck' ? 0 : species==='trout' ? ground*.5 : ground
+}
+
+// Only probe the footprint of shortlisted individuals, not every grid sample.
+const directions=[[1,0],[-1,0],[0,1],[0,-1]]
+function fits(sample:Environment['sample'],species:Resident,point:Candidate) {
+  const radius=preferences[species].clearance
+  const y=placementHeight(species,point.sample.y)
+  for (const [dx,dz] of directions) {
+    const edge=sample(point.x+dx*radius,point.z+dz*radius)
+    if (!edge) return false
+    if (species==='duck' || species==='trout') {
+      if (edge.y>=y-.08) return false
+    } else if (edge.y<=0 || Math.abs(edge.y-y)>=radius) return false
+  }
+  return true
+}
+
+export function distribute(sample:Environment['sample'],seed:number) {
+  const random=wildlifeRandom(seed)
+  const {points,grid}=candidates(sample,random)
+  const residents:Individual[]=[]
+  const occupied=new HomeGrid<Location>()
+  const homes=new HomeGrid<Territory>()
+  const totals=new Map<number,number>()
+  const neighbors:Candidate[]=[], nearby:Location[]=[], territories:Territory[]=[]
+  const maxRadius=Math.max(...Object.values(preferences).map(p=>p.radius))
+
+  for (const species of Object.keys(preferences) as Resident[]) {
+    const p=preferences[species]
+    const ranked:{point:Candidate,score:number}[]=[]
+    for (const point of points) {
+      const weight=affinity(p,point.sample)
+      if (weight>0) ranked.push({point,score:weight*(.5+random())})
+    }
+    ranked.sort((a,b)=>b.score-a.score)
+    const counts=new Map<number,number>()
+    const waters=new Map<string,number>()
+    const waterLimit=species==='duck' || species==='trout' ? basinLimits[species] : 0
+    let count=0, groups=0
+    for (const {point} of ranked) {
+      const {x,z,region}=point
+      const [min,max]=p.group
+      if (p.limit-count<min) break
+      const local=counts.get(region)??0, total=totals.get(region)??0
+      const water=waterLimit ? basin(point) : ''
+      const used=waters.get(water)??0
+      const capacity=Math.min(p.limit-count,p.regional-local,regionLimit-total,max,waterLimit ? waterLimit-used : max)
+      if (capacity<min) continue
+      homes.nearby(point,p.radius+maxRadius,territories)
+      if (territories.some(t=>t.species===species && distanceSq(t,point)<(t.radius+p.radius)**2)) continue
+      occupied.nearby(point,2,nearby)
+      if (nearby.length || !fits(sample,species,point)) continue
+      const size=min+Math.floor(random()*(capacity-min+1))
+      const members=[point]
+      if (size>1) {
+        grid.nearby(point,p.radius,neighbors)
+        neighbors.sort((a,b)=>distanceSq(a,point)-distanceSq(b,point))
+        for (const other of neighbors) {
+          if (other.region!==region || (waterLimit && basin(other)!==water) || !affinity(p,other.sample) ||
+              members.some(m=>distanceSq(m,other)<4)) continue
+          occupied.nearby(other,2,nearby)
+          if (nearby.length || !fits(sample,species,other)) continue
+          members.push(other)
+          if (members.length===size) break
+        }
+      }
+      if (members.length<min) continue
+      const home={id:`${species}-${groups++}`,species,x,z,region,radius:p.radius}
+      homes.add(home)
+      for (const member of members) {
+        const y=placementHeight(species,member.sample.y)
+        const position={x:member.x,y,z:member.z}
+        occupied.add(position)
+        residents.push({id:`${species}:${count++}`,species,home,position})
+      }
+      if (waterLimit) waters.set(water,used+members.length)
+      counts.set(region,local+members.length)
+      totals.set(region,total+members.length)
+    }
+  }
+  return residents
+}
+
+// Keep identities and homes across exits. Only the nearby subset is registered
+// with the fixed-step manager. No models or per-animal frame callbacks yet.
+export class Population {
+  private grid=new HomeGrid<Location & {animal:Individual}>()
+  private nearby:Array<Location & {animal:Individual}>=[]
+  private active=new Map<Individual,()=>void>()
+  private initialized=false
+  private disposed=false
+
+  constructor(private manager:WildlifeSimulation,readonly residents:readonly Individual[]) {
+    for (const animal of residents) this.grid.add({...animal.position,animal})
+  }
+
+  get size() { return this.active.size }
+  isActive(animal:Individual) { return this.active.has(animal) }
+
+  refresh(player:Point,visible:(position:Point)=>boolean) {
+    if (this.disposed) return
+    for (const [animal,remove] of this.active) {
+      if (distanceSq(player,animal.position)+(player.y-animal.position.y)**2>100**2 && !visible(animal.position)) {
+        remove()
+        this.active.delete(animal)
+      }
+    }
+    this.grid.nearby(player,85,this.nearby)
+    for (const {animal} of this.nearby) {
+      if (this.active.has(animal)) continue
+      if (distanceSq(player,animal.position)+(player.y-animal.position.y)**2>85**2) continue
+      if (this.initialized && visible(animal.position)) continue
+      this.active.set(animal,this.manager.register(animal))
+    }
+    this.initialized=true
+  }
+
+  dispose() {
+    this.disposed=true
+    for (const remove of this.active.values()) remove()
+    this.active.clear()
+  }
+}
