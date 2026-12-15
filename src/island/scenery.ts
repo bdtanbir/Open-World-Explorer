@@ -4,10 +4,10 @@ import {
   type Material, type Vector3,
 } from 'three'
 import { coast, noise, randomStream, trail, woodland } from './terrain'
-import { grass, tree, understory, type Species } from './plants'
+import { grass, tree, understory, type Species, type Limb } from './plants'
 import type { vegetationMaterials } from './foliage'
 
-export type Solid = { kind: Species | 'rock', x: number, y: number, z: number, radius: number, tree: boolean }
+export type Solid = { kind: Species | 'rock', x: number, y: number, z: number, radius: number, tree: boolean, angle?:number, limbs?:readonly Limb[] }
 type Instance = { x: number, y: number, z: number, size: number, angle: number, color: Color }
 
 export function scenery(height: (x: number, z: number) => number, stone?: Material, foliage?: ReturnType<typeof vegetationMaterials>) {
@@ -15,9 +15,10 @@ export function scenery(height: (x: number, z: number) => number, stone?: Materi
   const group = new Group()
   const solids: Solid[] = []
   const rock = new IcosahedronGeometry(1,0).scale(1,0.82,1)
+  const limbs:Record<Species,Limb[]>={pine:[],fir:[],oak:[],birch:[]}
   const trees = {
-    pine: tree('pine',false), fir: tree('fir',false),
-    oak: tree('oak',false), birch: tree('birch',false),
+    pine: tree('pine',false,limbs.pine), fir: tree('fir',false,limbs.fir),
+    oak: tree('oak',false,limbs.oak), birch: tree('birch',false,limbs.birch),
   }
   const simplified = {
     pine: tree('pine',true), fir: tree('fir',true),
@@ -39,19 +40,20 @@ export function scenery(height: (x: number, z: number) => number, stone?: Materi
       batch = { kind, items: [] }
       batches.set(key,batch)
     }
-    batch.items.push({ x,y,z,size,color,angle: random()*Math.PI*2 })
+    const angle=random()*Math.PI*2
+    batch.items.push({ x,y,z,size,color,angle })
+    return angle
   }
 
   function plant(x: number, z: number, kind: Species | 'rock', size: number) {
     const y = height(x,z)
     const tree = kind !== 'rock'
     const radius = tree ? 0.27*size : size
-    const solid = { kind,x,y,z,radius,tree }
-    solids.push(solid)
 
     const color = tree ? new Color(0xffffff).multiplyScalar(0.72+random()*0.52)
       : new Color('#c3bfba').lerp(new Color('#fff3de'), random())
-    add(kind, x,y,z,size,color)
+    const angle=add(kind, x,y,z,size,color)
+    solids.push({kind,x,y,z,radius,tree,angle,limbs:kind==='rock'?undefined:limbs[kind]})
   }
   plant(-6,134,'oak',1.12)
   plant(5,134,'rock',1.55)

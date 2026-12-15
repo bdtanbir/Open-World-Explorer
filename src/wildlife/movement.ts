@@ -29,7 +29,7 @@ export class GroundMotion {
   private readonly preference
   private readonly position
   private readonly home
-  private heading:number
+  protected heading:number
   private previousHeading:number
   private desired:number
   private speed=0
@@ -52,6 +52,7 @@ export class GroundMotion {
   readonly hop?:RabbitHop
   get idle() { return !this.hop?.busy && !this.target && this.speed===0 }
   get yaw() { return this.heading }
+  protected get groundDistance() { return this.travelled }
   face(yaw:number) { this.desired=yaw }
 
   constructor(animal:Individual,species:GroundSpecies,private world:GroundWorld,
@@ -67,12 +68,12 @@ export class GroundMotion {
     this.safe={...animal.position}
     this.heading=this.previousHeading=this.desired=random()*Math.PI*2
     this.pose={...animal.position,heading:this.heading,pitch:0,roll:0,speed:0,distance:0}
-    this.interpolate(1)
+    this.interpolateGround(1)
   }
 
   // Core habitat is preferred for endpoints. A short crossing between
   // patches can use adjoining safe ground inside the same home territory.
-  private ground(x:number,z:number,endpoint=false,bank=this.bankApproach) {
+  protected ground(x:number,z:number,endpoint=false,bank=this.bankApproach) {
     const {radius}=this.profile
     const h=this.world.sample(x,z)
     if (!h || !h.suitable || h.excluded || h.y>this.preference.maxHeight ||
@@ -184,7 +185,7 @@ export class GroundMotion {
     return distance(p,this.origin)>1 && this.setDestination(this.origin)
   }
 
-  private clear(yaw:number,length:number) {
+  protected clear(yaw:number,length:number) {
     const dx=Math.sin(yaw), dz=Math.cos(yaw)
     const steps=Math.ceil(length/.32)
     let y=this.position.y
@@ -316,6 +317,10 @@ export class GroundMotion {
   }
 
   interpolate(alpha:number) {
+    this.interpolateGround(alpha)
+  }
+
+  private interpolateGround(alpha:number) {
     this.hop?.interpolate(alpha)
     const pose=this.pose, from=this.previous, to=this.position
     pose.x=from.x+(to.x-from.x)*alpha

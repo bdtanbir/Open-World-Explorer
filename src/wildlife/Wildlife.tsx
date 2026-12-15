@@ -1,3 +1,4 @@
+import { SquirrelAsset,squirrelGroup } from './squirrelRendering'
 import { FoxAsset,foxGroup } from './foxRendering'
 import { RabbitAsset,rabbitGroup } from './rabbitRendering'
 import { useRuntime } from '../runtime'
@@ -48,7 +49,7 @@ export function Wildlife({height,solids,player}:Props) {
             return !!center && (center.x!==0 || center.z!==0)
           })
       },
-    },()=>useRuntime.getState().minute/60)
+    },()=>useRuntime.getState().minute/60,solids)
     const frustum=new Frustum(), matrix=new Matrix4(), bounds=new Sphere()
     bounds.radius=2
     const visible=(p:Point)=>{
@@ -58,6 +59,12 @@ export function Wildlife({height,solids,player}:Props) {
     let elapsed=.25
     let overlay:ReturnType<typeof import('./diagnostics').createOverlay> | undefined
     let disposed=false
+    let squirrels:ReturnType<typeof squirrelGroup> | undefined
+    new GLTFLoader().load('/assets/wildlife/squirrel.glb',gltf=>{
+      const asset=new SquirrelAsset(gltf.scene)
+      if(disposed)asset.dispose()
+      else squirrels=squirrelGroup(asset,population,scene)
+    })
     let foxes:ReturnType<typeof foxGroup> | undefined
     new GLTFLoader().load('/assets/wildlife/fox.glb',gltf=>{
       const asset=new FoxAsset(gltf.scene)
@@ -89,6 +96,7 @@ export function Wildlife({height,solids,player}:Props) {
         frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
         population.refresh(player.position,visible)
         if (import.meta.env.DEV) {
+          if(squirrels) canvas.dataset.squirrels=JSON.stringify(squirrels.diagnostics())
           if(foxes) canvas.dataset.foxes=JSON.stringify(foxes.diagnostics())
           if(rabbits) canvas.dataset.rabbits=JSON.stringify(rabbits.diagnostics())
           if(herd) canvas.dataset.deer=JSON.stringify(herd.diagnostics())
@@ -97,6 +105,7 @@ export function Wildlife({height,solids,player}:Props) {
       }
       manager.advance(dt)
       manager.updateVisuals()
+      squirrels?.update(dt,player.position)
       foxes?.update(dt,player.position)
       rabbits?.update(dt,player.position)
       herd?.update(dt,player.position)
@@ -106,12 +115,14 @@ export function Wildlife({height,solids,player}:Props) {
       disposed=true
       frame.current=null
       overlay?.dispose()
+      squirrels?.dispose()
       foxes?.dispose()
       rabbits?.dispose()
       herd?.dispose()
       population.dispose()
       manager.dispose()
       if (import.meta.env.DEV) {
+        delete canvas.dataset.squirrels
         delete canvas.dataset.foxes
         delete canvas.dataset.rabbits
         delete canvas.dataset.deer

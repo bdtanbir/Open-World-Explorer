@@ -1,3 +1,5 @@
+import type { Solid } from '../island/scenery'
+import { SquirrelMotion } from './squirrelMotion'
 import { FoxBehavior } from './foxBehavior'
 import { RabbitBehavior } from './rabbitBehavior'
 import { DeerResponse } from './response'
@@ -19,6 +21,7 @@ export type Territory = Location & { id:string, species:Resident, radius:number,
 export interface Individual extends Animal {
   species: Resident
   motion?: GroundMotion
+  squirrel?: SquirrelMotion
   fox?: FoxBehavior
   rabbit?: RabbitBehavior
   routine?: DeerRoutine
@@ -163,7 +166,7 @@ export class Population {
   private initialized=false
   private disposed=false
 
-  constructor(private manager:WildlifeSimulation,readonly residents:readonly Individual[],world?:GroundWorld, hour=()=>14) {
+  constructor(private manager:WildlifeSimulation,readonly residents:readonly Individual[],world?:GroundWorld, hour=()=>14, solids?:readonly Solid[]) {
     const groups=new Map<string,Individual[]>()
     const neighbors:typeof this.nearby=[]
     for (const animal of residents) {
@@ -173,17 +176,28 @@ export class Population {
       const species=animal.species
       let seed=manager.seed
       for (const letter of animal.id) seed=Math.imul(seed,31)+letter.charCodeAt(0)
-      animal.motion=new GroundMotion(animal,species,world,wildlifeRandom(seed),(x,z,radius)=>{
+      const occupied=(x:number,z:number,radius:number)=>{
         const point={x,z}
         this.grid.nearby(point,radius+1,neighbors)
         for (const other of neighbors) {
           if (other===item) continue
+          if(other.animal.squirrel?.airborne && other.animal.position.y>animal.position.y+1)continue
           const name=other.animal.species
           const separation=radius+(walksOnGround(name) ? groundProfiles[name].radius : .2)+.25
           if (distanceSq(other,point)<separation**2 && distanceSq(other,point)<=distanceSq(other,item)) return true
         }
         return false
-      },()=>this.grid.move(item,animal.position))
+      }
+      const moved=()=>this.grid.move(item,animal.position)
+      if(species==='squirrel' && solids){
+        const squirrel=new SquirrelMotion(animal,world,wildlifeRandom(seed),occupied,moved,solids)
+        animal.squirrel=animal.motion=squirrel
+        animal.update=(dt,env,tier)=>{
+          if(tier!=='dormant')squirrel.update(dt,hour(),env.player)
+        }
+        continue
+      }
+      animal.motion=new GroundMotion(animal,species,world,wildlifeRandom(seed),occupied,moved)
       if(species==='fox'){
         const fox=new FoxBehavior(animal,world,wildlifeRandom(Math.imul(seed,0x9e3779b1)))
         animal.fox=fox
@@ -261,6 +275,10 @@ export class Population {
     this.active.clear()
     for (const animal of this.residents) {
       delete animal.motion
+      if(animal.squirrel){
+        delete animal.squirrel
+        delete animal.update
+      }
       if(animal.fox){
         delete animal.fox
         delete animal.update

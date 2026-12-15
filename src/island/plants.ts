@@ -69,7 +69,10 @@ class Plant {
 
 export type Species = 'oak' | 'birch' | 'pine' | 'fir'
 
-export function tree(species: Species, distant: boolean) {
+// A few load-bearing lower limbs in tree-local space, shared by every instance.
+export type Limb = {start:Vector3,end:Vector3,base:number,tip:number,trunk:Vector3}
+
+export function tree(species: Species, distant: boolean, limbs?:Limb[]) {
   const plant = new Plant()
   const random = randomStream()
   const conifer = species==='pine' || species==='fir'
@@ -103,6 +106,7 @@ export function tree(species: Species, distant: boolean) {
       const width = (.66+length*.62)*(distant ? 1.38 : 1)
       plant.spray(start,a,length*1.22,lift-.95*(1-t),width,.46,2,tint,2,.09)
       if (!distant) {
+        if(i<6)limbs?.push({start,end,base:.042,tip:.012,trunk:trunk(.43)})
         plant.limb(start,end,.042,.012,3,bark)
       }
       plant.spray(start,a+.22,length*.88,lift+.65,width*.81,.19,2,tint,distant ? 1 : 2,.09)
@@ -112,6 +116,7 @@ export function tree(species: Species, distant: boolean) {
       } else {
         const elbow = start.clone().lerp(end,.48).addScaledVector(radial(a+1.57),.24*Math.cos(i))
         elbow.y += .26*Math.sin(i*2.4)
+        if(i<4)limbs?.push({start,end:elbow,base:.108,tip:.064,trunk:trunk(.43)})
         plant.limb(start,elbow,.108,.064,5,bark)
         plant.limb(elbow,end,.067,.024,4,bark)
       }
