@@ -1,3 +1,5 @@
+import {WaterWakes} from './waterWakes'
+import {createWaterSampler} from './waterSurface'
 import { Wildlife } from '../wildlife/Wildlife'
 import { createPlayerSnapshot } from '../wildlife/types'
 import {useMapSource} from '../map/source'
@@ -74,6 +76,9 @@ export function Island() {
     return {terrain, landscape: scene}
   },[materials,foliage])
 
+  const wakes=useMemo(()=>new WaterWakes(),[])
+  const water=useMemo(()=>createWaterSampler(terrain.height,()=>atmosphere.uniforms.cycle.value.w),[terrain,atmosphere])
+  useFrame((_,dt)=>wakes.advance(dt))
   const { rapier, world } = useRapier()
   const targets=useMemo(()=>new Targets(rapier),[rapier])
   useEffect(() => {
@@ -124,7 +129,7 @@ export function Island() {
     <primitive object={landscape.group} />
     <Discoveries height={terrain.height} targets={targets} />
     <Landmarks height={terrain.height} rock={materials.rock} targets={targets} atmosphere={atmosphere} focus={survey?.[0]} />
-    <Water walker={walker} atmosphere={atmosphere} positions={terrain.positions} indices={terrain.indices} />
+    <Water wakes={wakes} walker={walker} atmosphere={atmosphere} positions={terrain.positions} indices={terrain.indices} />
     <RigidBody type="fixed" colliders={false}>
       <TrimeshCollider args={[terrain.positions,terrain.indices]} />
       {[-1,1].map(side => <group key={side}>
@@ -133,6 +138,6 @@ export function Island() {
       </group>)}
     </RigidBody>
     <Player snapshot={survey ? undefined : player} targets={survey ? undefined : targets} surfaceAt={footSurface} swimmingAt={swimWeight} wake={walker} waterLevel={0} spawn={[x,terrain.height(x,z)+1.05,z]} />
-    {!survey && <Wildlife height={terrain.height} solids={landscape.solids} player={player} />}
+    {!survey && <Wildlife water={water} wakes={wakes} height={terrain.height} solids={landscape.solids} player={player} />}
   </>
 }

@@ -1,3 +1,4 @@
+import type {WaterWakes} from './waterWakes'
 import { useEffect, useMemo } from 'react'
 import { useThree } from '@react-three/fiber'
 import { Matrix4, ShaderMaterial, UnsignedByteType, Vector4 } from 'three'
@@ -10,10 +11,11 @@ interface WaterProps {
   atmosphere: Atmosphere
   positions: Float32Array
   indices: Uint32Array
+  wakes: WaterWakes
   walker: Vector4
 }
 
-export function Water({ atmosphere, positions, indices, walker }: WaterProps) {
+export function Water({ atmosphere, positions, indices, walker, wakes }: WaterProps) {
   const size = useThree(state => state.size)
   const gl = useThree(state => state.gl)
   const water = useMemo(() => {
@@ -32,7 +34,8 @@ export function Water({ atmosphere, positions, indices, walker }: WaterProps) {
     }
     mesh.rotation.x = -Math.PI/2
     const material = mesh.material as ShaderMaterial
-    Object.assign(material.uniforms,atmosphere.uniforms,{ ripples:{value:ripples}, walker:{value:walker} })
+    Object.assign(material.uniforms,atmosphere.uniforms,{ ripples:{value:ripples}, walker:{value:walker},
+      rings:{value:wakes.rings},ringCount:wakes.count })
     material.transparent = true
     material.depthWrite = false
 
@@ -51,7 +54,7 @@ export function Water({ atmosphere, positions, indices, walker }: WaterProps) {
       last.copy(camera.matrixWorld)
     }
     return { mesh, geometry, ripples }
-  },[positions,indices,atmosphere,walker,gl])
+  },[positions,indices,atmosphere,walker,wakes,gl])
 
   useEffect(()=>{
     const scale = Math.min(.6,800/size.width,512/size.height)

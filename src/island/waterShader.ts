@@ -1,3 +1,4 @@
+import {wakeLimit} from './waterWakes'
 import { cycleShader } from './atmosphere'
 
 const shared = `
@@ -38,6 +39,8 @@ export const fragmentShader = `
   uniform sampler2D tDiffuse, ripples;
   uniform vec3 sunDir, moonDir, horizon, zenith;
   uniform vec4 walker;
+  uniform int ringCount;
+  uniform vec4 rings[${wakeLimit}];
 
   // Two staggered flow phases avoid texture stretching at river bends.
   vec3 flowing(vec2 p, float phase) {
@@ -59,6 +62,21 @@ export const fragmentShader = `
     float radius = length(offset);
     float wake = walker.w*exp(-radius*1.65)*sin(radius*18.-drift*9.);
     slope += .22*wake*offset/max(.01,radius);
+    float disturbance = 0.;
+    if (ringCount > 0 && dist < 42.) {
+      for (int i=0; i<${wakeLimit}; ++i) {
+        if (i>=ringCount) break;
+        vec4 ring = rings[i];
+        vec2 delta = p-ring.xy;
+        if (dot(delta,delta)>3.) continue;
+        float r = length(delta);
+        float band = r-.09-ring.z*.84;
+        float pulse = ring.w*(1.-smoothstep(.05,1.6,ring.z))
+          *exp(-band*band*44.)*cos(25.*band)*(1.-smoothstep(30.,42.,dist));
+        slope += .18*pulse*delta/max(.01,r);
+        disturbance += max(0.,pulse);
+      }
+    }
     vec3 normal = normalize(vec3(-slope.x,1.,-slope.y));
     float facing = clamp(dot(eye,normal),0.,1.);
     float fresnel = .045+.92*pow(1.-facing,4.);
@@ -98,6 +116,7 @@ export const fragmentShader = `
       *smoothstep(.33,.71,froth*.56+fine.b*.28+chop.b*.16)*(.13+.87*sea);
     foam += .32*length(flow)*smoothstep(.57,.83,eddy.b)*smoothstep(.5,.78,fine.b)
       + .22*abs(wake);
+    foam = min(1.,foam+.28*disturbance);
     color = mix(color,vec3(.89,.99,1.)*lightLevel,foam);
     float haze = smoothstep(92.,330.,dist);
     color = mix(color,horizon,haze);

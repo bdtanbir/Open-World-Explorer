@@ -1,3 +1,5 @@
+import type {WaterWakes} from '../island/waterWakes'
+import type {createWaterSampler} from '../island/waterSurface'
 import { RobinAsset,robinGroup } from './robinRendering'
 import { GullAsset,gullGroup } from './gullRendering'
 import { SquirrelAsset,squirrelGroup } from './squirrelRendering'
@@ -17,12 +19,14 @@ import { WildlifeSimulation } from './simulation'
 import type { PlayerSnapshot, Point } from './types'
 
 interface Props {
+  water:ReturnType<typeof createWaterSampler>
+  wakes:WaterWakes
   height: (x:number,z:number)=>number
   solids: readonly Solid[]
   player: PlayerSnapshot
 }
 
-export function Wildlife({height,solids,player}:Props) {
+export function Wildlife({water,wakes,height,solids,player}:Props) {
   const {rapier,world}=useRapier()
   const scene=useThree(state=>state.scene)
   const canvas = useThree(state=>state.gl.domElement)
@@ -61,6 +65,21 @@ export function Wildlife({height,solids,player}:Props) {
     let elapsed=.25
     let overlay:ReturnType<typeof import('./diagnostics').createOverlay> | undefined
     let disposed=false
+    let aquatic:ReturnType<typeof import('./AquaticStudio').createAquaticStudio>|undefined
+    if(import.meta.env.DEV && new URLSearchParams(location.search).has('aquatic')){
+      import('./AquaticStudio').then(({createAquaticStudio})=>{
+        if(disposed)return
+        const sphere=new rapier.Ball(1)
+        aquatic=createAquaticStudio(canvas,scene,water,wakes,solids,player,sample,(x,y,z,r)=>{
+          sphere.radius=r
+          return !!world.intersectionWithShape({x,y,z},rotation,sphere,rapier.QueryFilterFlags.ONLY_FIXED,
+            undefined,undefined,undefined,collider=>{
+              const origin=collider.parent()?.translation()
+              return !!origin && (origin.x!==0||origin.y!==0||origin.z!==0)
+            })
+        })
+      })
+    }
     let studio:ReturnType<typeof import('./FlightStudio').createFlightStudio> | undefined
     if(import.meta.env.DEV && new URLSearchParams(location.search).has('flight')){
       import('./FlightStudio').then(({createFlightStudio})=>{
@@ -142,12 +161,14 @@ export function Wildlife({height,solids,player}:Props) {
       foxes?.update(dt,player.position)
       rabbits?.update(dt,player.position)
       herd?.update(dt,player.position)
+      aquatic?.update(dt)
       studio?.update(dt,camera)
       overlay?.draw(camera,player.position)
     }
     return ()=>{
       disposed=true
       frame.current=null
+      aquatic?.dispose()
       studio?.dispose()
       overlay?.dispose()
       robins?.dispose()
@@ -168,6 +189,6 @@ export function Wildlife({height,solids,player}:Props) {
         delete canvas.dataset.wildlife
       }
     }
-  },[height,solids,player,canvas,rapier,world,scene])
+  },[water,wakes,height,solids,player,canvas,rapier,world,scene])
   return null
 }

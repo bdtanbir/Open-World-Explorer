@@ -24,7 +24,8 @@ export function noise(x: number, z: number, scale: number) {
 }
 
 export const extent = 256
-const step = 2
+export const terrainStep = 2
+const step = terrainStep
 const cells = extent * 2 / step
 const stride = cells + 1
 
