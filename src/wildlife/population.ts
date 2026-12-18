@@ -1,3 +1,4 @@
+import { TroutBehavior } from './troutBehavior'
 import { DuckBehavior } from './duckBehavior'
 import type { AquaticWorld } from './aquaticMotion'
 import { GullBehavior } from './gullBehavior'
@@ -27,6 +28,7 @@ export type Territory = Location & { id:string, species:Resident, radius:number,
 export interface Individual extends Animal {
   species: Resident
   motion?: GroundMotion
+  trout?: TroutBehavior
   duck?: DuckBehavior
   gull?: GullBehavior
   robin?: RobinBehavior
@@ -187,6 +189,13 @@ export class Population {
       let seed=manager.seed
       for (const letter of animal.id) seed=Math.imul(seed,31)+letter.charCodeAt(0)
       const moved=()=>this.grid.move(item,animal.position)
+      if(species==='trout' && aquatic){
+        const school=groups.get(animal.home.id)??[]
+        school.push(animal)
+        groups.set(animal.home.id,school)
+        animal.trout=new TroutBehavior(animal,aquatic,school,wildlifeRandom(seed),moved)
+        continue
+      }
       if((species==='robin'||species==='gull'||(species==='duck'&&aquatic)) && solids){
         if(!this.perches){
           const air=new FlightWorld(world.height,solids,(x,y,z,r)=>world.structure(x,y-r,z,r),
@@ -289,6 +298,7 @@ export class Population {
     if (this.disposed) return
     for (const [animal,remove] of this.active) {
       if (distanceSq(player,animal.position)+(player.y-animal.position.y)**2>100**2 && !visible(animal.position)) {
+        animal.trout?.setTier('dormant')
         animal.duck?.setTier('dormant')
         animal.gull?.setTier('dormant')
         animal.robin?.setTier('dormant')
@@ -301,7 +311,7 @@ export class Population {
       if (this.active.has(animal)) continue
       if (distanceSq(player,animal.position)+(player.y-animal.position.y)**2>85**2) continue
       if (this.initialized && visible(animal.position)) continue
-      this.active.set(animal,this.manager.register(animal.duck??animal.gull??animal.robin??animal))
+      this.active.set(animal,this.manager.register(animal.trout??animal.duck??animal.gull??animal.robin??animal))
     }
     this.initialized=true
   }
@@ -311,6 +321,8 @@ export class Population {
     for (const remove of this.active.values()) remove()
     this.active.clear()
     for (const animal of this.residents) {
+      animal.trout?.motion.dispose()
+      delete animal.trout
       animal.duck?.release()
       delete animal.duck
       animal.gull?.release()

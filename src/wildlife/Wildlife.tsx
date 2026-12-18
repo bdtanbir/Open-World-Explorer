@@ -1,3 +1,4 @@
+import { troutGroup } from './troutRendering'
 import {AquaticWorld} from './aquaticMotion'
 import type {WaterWakes} from '../island/waterWakes'
 import type {createWaterSampler} from '../island/waterSurface'
@@ -60,6 +61,15 @@ export function Wildlife({water,wakes,height,solids,player}:Props) {
       },
       structure
     },()=>useRuntime.getState().minute/60,solids,aquaticWorld)
+    const trout=troutGroup(population,scene)
+    let follow=import.meta.env.DEV && new URLSearchParams(location.search).has('trout')
+      ? population.residents.find(a=>a.id==='trout:8')?.trout : undefined
+    let tracking=true
+    const changeFish=(event:KeyboardEvent)=>{
+      if(event.key==='0')tracking=!tracking
+      if(event.key==='9')follow=population.residents.find(a=>a.id==='trout:9')?.trout
+    }
+    if(follow)window.addEventListener('keydown',changeFish)
     const frustum=new Frustum(), matrix=new Matrix4(), bounds=new Sphere()
     bounds.radius=2
     const visible=(p:Point)=>{
@@ -166,6 +176,17 @@ export function Wildlife({water,wakes,height,solids,player}:Props) {
       }
       manager.advance(dt)
       manager.updateVisuals()
+      if(follow){
+        const {center,activity,splashes,pitch}=follow
+        const {x,y,z}=center,w=water(x,z)!
+        const lift=Math.max(0,y+.06)
+        if(tracking){
+          camera.position.set(x+.63,.48+lift,z+.12)
+          camera.lookAt(x,Math.max(-.18,y*.8),z)
+        }
+        canvas.dataset.trout=JSON.stringify({id:follow.id,x,y,z,activity,splashes,pitch,...w})
+      }
+      trout.update(camera.position)
       robins?.update(dt,camera.position)
       gulls?.update(dt,camera.position)
       ducks?.update(dt,camera.position)
@@ -185,6 +206,9 @@ export function Wildlife({water,wakes,height,solids,player}:Props) {
       overlay?.dispose()
       robins?.dispose()
       gulls?.dispose()
+      window.removeEventListener('keydown',changeFish)
+      delete canvas.dataset.trout
+      trout.dispose()
       ducks?.dispose()
       squirrels?.dispose()
       foxes?.dispose()
