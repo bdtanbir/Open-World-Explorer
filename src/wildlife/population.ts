@@ -1,3 +1,5 @@
+import { DuckBehavior } from './duckBehavior'
+import type { AquaticWorld } from './aquaticMotion'
 import { GullBehavior } from './gullBehavior'
 import { RobinBehavior } from './robinBehavior'
 import { FlightWorld } from './flightWorld'
@@ -25,6 +27,7 @@ export type Territory = Location & { id:string, species:Resident, radius:number,
 export interface Individual extends Animal {
   species: Resident
   motion?: GroundMotion
+  duck?: DuckBehavior
   gull?: GullBehavior
   robin?: RobinBehavior
   squirrel?: SquirrelMotion
@@ -173,7 +176,7 @@ export class Population {
   private initialized=false
   private disposed=false
 
-  constructor(private manager:WildlifeSimulation,readonly residents:readonly Individual[],world?:GroundWorld, hour=()=>14, solids?:readonly Solid[]) {
+  constructor(private manager:WildlifeSimulation,readonly residents:readonly Individual[],world?:GroundWorld, hour=()=>14, solids?:readonly Solid[],aquatic?:AquaticWorld) {
     const groups=new Map<string,Individual[]>()
     const neighbors:typeof this.nearby=[]
     for (const animal of residents) {
@@ -184,7 +187,7 @@ export class Population {
       let seed=manager.seed
       for (const letter of animal.id) seed=Math.imul(seed,31)+letter.charCodeAt(0)
       const moved=()=>this.grid.move(item,animal.position)
-      if((species==='robin'||species==='gull') && solids){
+      if((species==='robin'||species==='gull'||(species==='duck'&&aquatic)) && solids){
         if(!this.perches){
           const air=new FlightWorld(world.height,solids,(x,y,z,r)=>world.structure(x,y-r,z,r),
             (x,y,z,r)=>{
@@ -194,7 +197,12 @@ export class Population {
             })
           this.perches=new PerchSystem(air,solids)
         }
-        if(species==='gull'){
+        if(species==='duck'&&aquatic){
+          const flock=groups.get(animal.home.id)??[]
+          flock.push(animal)
+          groups.set(animal.home.id,flock)
+          animal.duck=new DuckBehavior(animal,world,aquatic,this.perches,wildlifeRandom(seed),hour,moved,flock)
+        }else if(species==='gull'){
           const flock=groups.get(animal.home.id)??[]
           flock.push(animal)
           groups.set(animal.home.id,flock)
@@ -208,7 +216,7 @@ export class Population {
         this.grid.nearby(point,radius+1,neighbors)
         for (const other of neighbors) {
           if (other===item) continue
-          if((other.animal.squirrel?.airborne || other.animal.robin?.aloft || other.animal.gull?.aloft) && other.animal.position.y>animal.position.y+1)continue
+          if((other.animal.squirrel?.airborne || other.animal.robin?.aloft || other.animal.gull?.aloft || other.animal.duck?.aloft) && other.animal.position.y>animal.position.y+1)continue
           const name=other.animal.species
           const separation=radius+(walksOnGround(name) ? groundProfiles[name].radius : .2)+.25
           if (distanceSq(other,point)<separation**2 && distanceSq(other,point)<=distanceSq(other,item)) return true
@@ -281,6 +289,7 @@ export class Population {
     if (this.disposed) return
     for (const [animal,remove] of this.active) {
       if (distanceSq(player,animal.position)+(player.y-animal.position.y)**2>100**2 && !visible(animal.position)) {
+        animal.duck?.setTier('dormant')
         animal.gull?.setTier('dormant')
         animal.robin?.setTier('dormant')
         remove()
@@ -292,7 +301,7 @@ export class Population {
       if (this.active.has(animal)) continue
       if (distanceSq(player,animal.position)+(player.y-animal.position.y)**2>85**2) continue
       if (this.initialized && visible(animal.position)) continue
-      this.active.set(animal,this.manager.register(animal.gull??animal.robin??animal))
+      this.active.set(animal,this.manager.register(animal.duck??animal.gull??animal.robin??animal))
     }
     this.initialized=true
   }
@@ -302,6 +311,8 @@ export class Population {
     for (const remove of this.active.values()) remove()
     this.active.clear()
     for (const animal of this.residents) {
+      animal.duck?.release()
+      delete animal.duck
       animal.gull?.release()
       delete animal.gull
       animal.robin?.release()

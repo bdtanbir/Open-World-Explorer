@@ -74,7 +74,12 @@ export class FlightWorld {
   clear(p:Vector3,r:number,support?:Support,self?:string){
     this.probes++
     const {x,y,z}=p
-    if(!Number.isFinite(x+y+z+r) || y<this.surface(x,z)+(support?Math.min(.08,r):r) ||
+    const surface=this.surface(x,z)
+    // A water launch can cross mean sea level while still above the bed.
+    // Preserve the playable boundary and full clearance beyond the gate.
+    const margin=support?Math.min(.08,r):r
+    const floor=support?.water?Math.max(this.height(x,z)+margin,-.025):surface+margin
+    if(!Number.isFinite(x+y+z+r+surface+floor) || y<floor ||
       this.structure(x,y,z,r) || this.occupied(x,y,z,r))return false
     if(this.flyers.size){
       this.traffic.nearby(p,this.widest+r,this.neighbors)

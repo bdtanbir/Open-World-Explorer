@@ -80,7 +80,8 @@ export class FlightMotion implements Motion {
       if(steps>128)return false
       for(let i=1;i<=steps;i++){
         const q=this.next.lerpVectors(this.position,run,i/steps)
-        if(!world.ground(q.x,q.z,bearing(s.exit),p))return false
+        if(s.water && world.height(q.x,q.z)>-.24)return false
+        if(!s.water&&!world.ground(q.x,q.z,bearing(s.exit),p))return false
       }
       run.y=world.surface(run.x,run.z)+p.footDrop
       this.corridor.addScaledVector(s.exit,p.launchRun)
@@ -303,7 +304,7 @@ export class FlightMotion implements Motion {
       const blend=1-clamp((this.position.distanceTo(contact.point)-p.footDrop)/.36,0,1)
       c.normal.set(0,1,0).lerp(contact.normal,blend).normalize()
     }else c.normal.set(0,1,0)
-    const flying=!this.settled&&this.state!=='prepare'&&!this.runTo
+    const flying=!this.settled&&this.state!=='prepare'&&(!this.runTo||!!this.support?.water)
     c.feet=toward(c.feet,!flying||flare?1:0,dt*5)
     c.spread=toward(c.spread,flying?1:0,dt*4)
     c.effort=toward(c.effort,!flying||this.state==='glide'?0:flare?.42:1,dt*5)

@@ -78,7 +78,8 @@ export class PerchSystem {
     const start=this.start.copy(site.point).addScaledVector(site.normal,p.footDrop)
     const end=this.end.copy(start).addScaledVector(site.exit,p.launchDistance)
     end.y+=Math.max(p.minClearance,p.wingspan*.6)
-    if(!site.branch && !site.rock && Math.abs(this.world.surface(start.x,start.z)-site.point.y)>.08)return false
+    if(site.water && (Math.abs(site.point.y)>.025 || this.world.height(start.x,start.z)>-.24))return false
+    if(!site.water && !site.branch && !site.rock && Math.abs(this.world.surface(start.x,start.z)-site.point.y)>.08)return false
     if(!this.world.corridor(start,end,Math.max(p.bodyRadius,p.foldedWidth/2),site,owner))return false
     start.lerp(end,.48)
     return this.world.corridor(start,end,p.wingspan*.5,site,owner)

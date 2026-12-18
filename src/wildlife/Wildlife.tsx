@@ -1,7 +1,9 @@
+import {AquaticWorld} from './aquaticMotion'
 import type {WaterWakes} from '../island/waterWakes'
 import type {createWaterSampler} from '../island/waterSurface'
 import { RobinAsset,robinGroup } from './robinRendering'
 import { GullAsset,gullGroup } from './gullRendering'
+import { DuckAsset,duckGroup } from './duckRendering'
 import { SquirrelAsset,squirrelGroup } from './squirrelRendering'
 import { FoxAsset,foxGroup } from './foxRendering'
 import { RabbitAsset,rabbitGroup } from './rabbitRendering'
@@ -40,6 +42,15 @@ export function Wildlife({water,wakes,height,solids,player}:Props) {
     const probe=new rapier.Ball(1)
     const rotation={x:0,y:0,z:0,w:1}
     const ray=new rapier.Ray({x:0,y:0,z:0},{x:0,y:0,z:0})
+    const structure=(x:number,y:number,z:number,radius:number)=> {
+      probe.radius=radius
+      return !!world.intersectionWithShape({x,y:y+radius,z},rotation,probe,
+        rapier.QueryFilterFlags.ONLY_FIXED,undefined,undefined,undefined,collider=>{
+          const center=collider.parent()?.translation()
+          return !!center && (center.x!==0 || center.z!==0)
+        })
+    }
+    const aquaticWorld=new AquaticWorld(water,solids,wakes,(x,y,z,r)=>structure(x,y-r,z,r))
     const population=new Population(manager,distribute(sample,manager.seed),{
       height,sample,
       visible(from,to,eye){
@@ -47,15 +58,8 @@ export function Wildlife({water,wakes,height,solids,player}:Props) {
         Object.assign(ray.dir,{x:to.x-from.x,y:to.y+.5-ray.origin.y,z:to.z-from.z})
         return !world.castRay(ray,1,true,rapier.QueryFilterFlags.ONLY_FIXED)
       },
-      structure(x,y,z,radius) {
-        probe.radius=radius
-        return !!world.intersectionWithShape({x,y:y+radius,z},rotation,probe,
-          rapier.QueryFilterFlags.ONLY_FIXED,undefined,undefined,undefined,collider=>{
-            const center=collider.parent()?.translation()
-            return !!center && (center.x!==0 || center.z!==0)
-          })
-      },
-    },()=>useRuntime.getState().minute/60,solids)
+      structure
+    },()=>useRuntime.getState().minute/60,solids,aquaticWorld)
     const frustum=new Frustum(), matrix=new Matrix4(), bounds=new Sphere()
     bounds.radius=2
     const visible=(p:Point)=>{
@@ -107,6 +111,12 @@ export function Wildlife({water,wakes,height,solids,player}:Props) {
       if(disposed)asset.dispose()
       else gulls=gullGroup(asset,population,scene)
     })
+    let ducks:ReturnType<typeof duckGroup> | undefined
+    new GLTFLoader().load('/assets/wildlife/duck.glb',gltf=>{
+      const asset=new DuckAsset(gltf.scene)
+      if(disposed)asset.dispose()
+      else ducks=duckGroup(asset,population,scene)
+    })
     let squirrels:ReturnType<typeof squirrelGroup> | undefined
     new GLTFLoader().load('/assets/wildlife/squirrel.glb',gltf=>{
       const asset=new SquirrelAsset(gltf.scene)
@@ -146,6 +156,7 @@ export function Wildlife({water,wakes,height,solids,player}:Props) {
         if (import.meta.env.DEV) {
           if(robins) canvas.dataset.robins=JSON.stringify(robins.diagnostics())
           if(gulls) canvas.dataset.gulls=JSON.stringify(gulls.diagnostics())
+          if(ducks) canvas.dataset.ducks=JSON.stringify(ducks.diagnostics())
           if(squirrels) canvas.dataset.squirrels=JSON.stringify(squirrels.diagnostics())
           if(foxes) canvas.dataset.foxes=JSON.stringify(foxes.diagnostics())
           if(rabbits) canvas.dataset.rabbits=JSON.stringify(rabbits.diagnostics())
@@ -157,6 +168,7 @@ export function Wildlife({water,wakes,height,solids,player}:Props) {
       manager.updateVisuals()
       robins?.update(dt,camera.position)
       gulls?.update(dt,camera.position)
+      ducks?.update(dt,camera.position)
       squirrels?.update(dt,player.position)
       foxes?.update(dt,player.position)
       rabbits?.update(dt,player.position)
@@ -173,6 +185,7 @@ export function Wildlife({water,wakes,height,solids,player}:Props) {
       overlay?.dispose()
       robins?.dispose()
       gulls?.dispose()
+      ducks?.dispose()
       squirrels?.dispose()
       foxes?.dispose()
       rabbits?.dispose()
@@ -182,6 +195,7 @@ export function Wildlife({water,wakes,height,solids,player}:Props) {
       if (import.meta.env.DEV) {
         delete canvas.dataset.robins
         delete canvas.dataset.gulls
+        delete canvas.dataset.ducks
         delete canvas.dataset.squirrels
         delete canvas.dataset.foxes
         delete canvas.dataset.rabbits
