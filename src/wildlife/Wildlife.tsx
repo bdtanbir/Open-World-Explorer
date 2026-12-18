@@ -1,3 +1,5 @@
+import { Butterflies } from './butterflies'
+import { butterflyGroup } from './butterflyRendering'
 import { troutGroup } from './troutRendering'
 import {AquaticWorld} from './aquaticMotion'
 import type {WaterWakes} from '../island/waterWakes'
@@ -14,7 +16,7 @@ import { DeerAsset, deerHerd } from './rendering'
 import { useRapier } from '@react-three/rapier'
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree, type RootState } from '@react-three/fiber'
-import { Frustum, Matrix4, Sphere } from 'three'
+import { type Group, Frustum, Matrix4, Sphere } from 'three'
 import type { Solid } from '../island/scenery'
 import { createHabitat } from './habitat'
 import { distribute, Population } from './population'
@@ -22,6 +24,8 @@ import { WildlifeSimulation } from './simulation'
 import type { PlayerSnapshot, Point } from './types'
 
 interface Props {
+  plants:Group
+  wind:{value:number}
   water:ReturnType<typeof createWaterSampler>
   wakes:WaterWakes
   height: (x:number,z:number)=>number
@@ -29,7 +33,7 @@ interface Props {
   player: PlayerSnapshot
 }
 
-export function Wildlife({water,wakes,height,solids,player}:Props) {
+export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
   const {rapier,world}=useRapier()
   const scene=useThree(state=>state.scene)
   const canvas = useThree(state=>state.gl.domElement)
@@ -61,15 +65,19 @@ export function Wildlife({water,wakes,height,solids,player}:Props) {
       },
       structure
     },()=>useRuntime.getState().minute/60,solids,aquaticWorld)
+    const butterflies=population.air && new Butterflies(plants,population.air,player,sample,
+      ()=>useRuntime.getState().minute/60,()=>wind.value)
+    const insects=butterflyGroup(scene)
+    const observe=import.meta.env.DEV && new URLSearchParams(location.search).has('butterfly')
     const trout=troutGroup(population,scene)
     let follow=import.meta.env.DEV && new URLSearchParams(location.search).has('trout')
       ? population.residents.find(a=>a.id==='trout:8')?.trout : undefined
     let tracking=true
     const changeFish=(event:KeyboardEvent)=>{
       if(event.key==='0')tracking=!tracking
-      if(event.key==='9')follow=population.residents.find(a=>a.id==='trout:9')?.trout
+      if(follow&&event.key==='9')follow=population.residents.find(a=>a.id==='trout:9')?.trout
     }
-    if(follow)window.addEventListener('keydown',changeFish)
+    if(follow||observe)window.addEventListener('keydown',changeFish)
     const frustum=new Frustum(), matrix=new Matrix4(), bounds=new Sphere()
     bounds.radius=2
     const visible=(p:Point)=>{
@@ -186,6 +194,21 @@ export function Wildlife({water,wakes,height,solids,player}:Props) {
         }
         canvas.dataset.trout=JSON.stringify({id:follow.id,x,y,z,activity,splashes,pitch,...w})
       }
+      if(butterflies){
+        butterflies.update(dt)
+        if(observe){
+          const b=[...butterflies.active.values()].find(b=>b.patch.seed===152)
+          if(b){
+            const {pose,activity,wing,probe}=b
+            if(tracking){
+              camera.position.set(pose.x+.145,pose.y+.16,pose.z+.13)
+              camera.lookAt(pose)
+            }
+            canvas.dataset.butterfly=JSON.stringify({pose,activity,wing,probe,tracking,count:butterflies.active.size})
+          }
+        }
+        insects.update(butterflies.active.values(),camera.position)
+      }
       trout.update(camera.position)
       robins?.update(dt,camera.position)
       gulls?.update(dt,camera.position)
@@ -208,6 +231,9 @@ export function Wildlife({water,wakes,height,solids,player}:Props) {
       gulls?.dispose()
       window.removeEventListener('keydown',changeFish)
       delete canvas.dataset.trout
+      delete canvas.dataset.butterfly
+      insects.dispose()
+      butterflies?.dispose()
       trout.dispose()
       ducks?.dispose()
       squirrels?.dispose()
@@ -227,6 +253,6 @@ export function Wildlife({water,wakes,height,solids,player}:Props) {
         delete canvas.dataset.wildlife
       }
     }
-  },[water,wakes,height,solids,player,canvas,rapier,world,scene])
+  },[plants,wind,water,wakes,height,solids,player,canvas,rapier,world,scene])
   return null
 }

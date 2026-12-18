@@ -1,10 +1,10 @@
 import { sheltered } from '../landmarks/sites'
 import {
-  Color, Group, IcosahedronGeometry, InstancedMesh, MeshLambertMaterial, Object3D,
+  Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, MeshLambertMaterial, Object3D,
   type Material, type Vector3,
 } from 'three'
 import { coast, noise, randomStream, trail, woodland } from './terrain'
-import { grass, tree, understory, type Species, type Limb } from './plants'
+import { grass, tree, understory, wildflower, type Species, type Limb } from './plants'
 import type { vegetationMaterials } from './foliage'
 
 export type Solid = { kind: Species | 'rock', x: number, y: number, z: number, radius: number, tree: boolean, angle?:number, limbs?:readonly Limb[] }
@@ -25,7 +25,7 @@ export function scenery(height: (x: number, z: number) => number, stone?: Materi
     oak: tree('oak',true), birch: tree('birch',true),
   }
   const shapes = { ...trees, rock, grass: grass(), fern: understory(true),
-    bush: understory(false), flower: new IcosahedronGeometry(.045) }
+    bush: understory(false), flower: wildflower() }
   type Kind = keyof typeof shapes
   const isTree = (kind: Kind): kind is Species => Object.hasOwn(trees,kind)
   const batches = new Map<string, { kind: Kind, items: Instance[] }>()
@@ -138,13 +138,14 @@ export function scenery(height: (x: number, z: number) => number, stone?: Materi
   }
 
   const transform = new Object3D()
+  const bloom = new MeshLambertMaterial({vertexColors:true,side:DoubleSide})
   const plain = new MeshLambertMaterial()
   const detail: Array<{mesh: InstancedMesh, kind: Kind}> = []
   for (const { kind, items: all } of batches.values()) {
     const items=isTree(kind)||kind==='rock'?all:all.filter(item=>!sheltered(item.x,item.z))
     if(!items.length)continue
     const woody = isTree(kind) || kind==='fern' || kind==='bush'
-    const material = woody ? foliage?.leaves : kind==='grass' ? foliage?.grass : kind==='rock' ? stone : plain
+    const material = woody ? foliage?.leaves : kind==='grass' ? foliage?.grass : kind==='rock' ? stone : bloom
     const mesh = new InstancedMesh(shapes[kind],material ?? plain,items.length)
     mesh.name = kind
     mesh.castShadow = isTree(kind) || kind==='rock' || kind==='bush'

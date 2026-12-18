@@ -120,7 +120,12 @@ export function Island() {
     }})
     return ()=>useMapSource.setState({height:undefined,source:undefined})
   },[terrain,landscape,survey])
-  const [x,z] = survey ? starts.forest : import.meta.env.DEV && site==='trout' ? [-2,104] : import.meta.env.DEV && site==='ducks' ? [100,85] : site==='gulls' ? [38,-194] : site && Object.hasOwn(starts,site) ? starts[site] : starts.river
+  const [x,z] = survey ? starts.forest
+    : site==='butterfly' ? [-6.5,141]
+    : site==='trout' ? [-2,104]
+    : site==='ducks' ? [100,85]
+    : site==='gulls' ? [38,-194]
+    : site && Object.hasOwn(starts,site) ? starts[site] : starts.river
   return <>
     {survey && <Survey view={survey} landscape={landscape} />}
     <Sky atmosphere={atmosphere} />
@@ -138,6 +143,6 @@ export function Island() {
       </group>)}
     </RigidBody>
     <Player snapshot={survey ? undefined : player} targets={survey ? undefined : targets} surfaceAt={footSurface} swimmingAt={swimWeight} wake={walker} waterLevel={0} spawn={[x,terrain.height(x,z)+1.05,z]} />
-    {!survey && <Wildlife water={water} wakes={wakes} height={terrain.height} solids={landscape.solids} player={player} />}
+    {!survey && <Wildlife plants={landscape.group} wind={foliage.wind} water={water} wakes={wakes} height={terrain.height} solids={landscape.solids} player={player} />}
   </>
 }

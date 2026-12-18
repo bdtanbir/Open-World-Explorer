@@ -291,6 +291,7 @@ export class Population {
     }
   }
 
+  get air(){return this.perches?.world}
   get size() { return this.active.size }
   isActive(animal:Individual) { return this.active.has(animal) }
 

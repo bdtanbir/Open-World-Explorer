@@ -170,3 +170,30 @@ export function grass() {
   }
   return plant.finish()
 }
+
+// Preserve the old head's top contact and .29 m stem offset at unit scale.
+export function wildflower(){
+  const plant=new Plant(),top=.045*.850650808
+  plant.limb(new Vector3(0,-.3,0),new Vector3(0,.028,0),.0024,.0016,4,new Color('#548a38'))
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI/5,forward=radial(a),side=radial(a+Math.PI/2)
+    const k=plant.bends.length
+    for(const [reach,width,y] of [[.006,.004,.029],[.029,.009,.023],[.042,.007,.03],[.045,.002,.032]]){
+      for(const sign of [-1,1]){
+        const p=forward.clone().multiplyScalar(reach).addScaledVector(side,width*sign)
+        p.y=y+.002*Math.sin(a*3)
+        plant.vertex(p,up,new Color(reach<.01?'#f49a36':'#fffdf0'),0,0,0,0)
+      }
+    }
+    for(let j=k;j<k+6;j+=2)plant.indices.push(j,j+1,j+2,j+2,j+1,j+3)
+    const n=plant.bends.length
+    plant.vertex(new Vector3(0,top,0),up,new Color('#ffb52c'),0,0,0,0)
+    for(const t of [a+Math.PI/5,a]){
+      const p=radial(t).multiplyScalar(.015)
+      p.y=.029
+      plant.vertex(p,up,new Color('#bd6414'),0,0,0,0)
+    }
+    plant.indices.push(n,n+1,n+2)
+  }
+  return plant.finish()
+}
