@@ -159,3 +159,24 @@ test('dormancy stops travel and stale disposal leaves the replacement claim inta
   expect(perches.holds(start,'a')).toBeTruthy()
   replacement.dispose()
 })
+
+test('a steep short Robin approach reaches gate height before passing the branch',()=>{
+  const profile={...agile,bodyRadius:.033,foldedWidth:.076,wingspan:.23,footDrop:.052,
+    launchDistance:.62,minClearance:.48,cruiseSpeed:3.35,climbRate:3.8,landingSpeed:.39,
+    deceleration:9,acceleration:9}
+  const tree={kind:'oak' as const,tree:true,x:-1.16,y:2,z:3.6,radius:.27,angle:0,
+    limbs:[{start:new Vector3(0,3.4,0),end:new Vector3(2,3.4,0),base:.1,tip:.06,trunk:new Vector3(0,3.7,0)}]}
+  const w=new FlightWorld(()=>2,[tree])
+  const sites=new PerchSystem(w,[tree])
+  const [branch]=sites.candidates(tree,2,profile)
+  const site={...branch,exit:branch.exit.clone().negate()}
+  const m=new FlightMotion('test',profile,sites,w.ground(0,0,0,profile)!)
+  expect(m.launch()).toBeTruthy()
+  for(let i=0;i<120 && !m.settled;i++){
+    if(m.state==='climb'&&!m.destination)expect(m.land(site)).toBeTruthy()
+    m.steer()
+    m.step(.05)
+    expect(m.state).not.toBe('goAround')
+  }
+  expect(m.state).toBe('perched')
+})

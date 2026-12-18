@@ -1,3 +1,4 @@
+import { RobinAsset,robinGroup } from './robinRendering'
 import { SquirrelAsset,squirrelGroup } from './squirrelRendering'
 import { FoxAsset,foxGroup } from './foxRendering'
 import { RabbitAsset,rabbitGroup } from './rabbitRendering'
@@ -74,6 +75,12 @@ export function Wildlife({height,solids,player}:Props) {
         })
       })
     }
+    let robins:ReturnType<typeof robinGroup> | undefined
+    new GLTFLoader().load('/assets/wildlife/robin.glb',gltf=>{
+      const asset=new RobinAsset(gltf.scene)
+      if(disposed)asset.dispose()
+      else robins=robinGroup(asset,population,scene)
+    })
     let squirrels:ReturnType<typeof squirrelGroup> | undefined
     new GLTFLoader().load('/assets/wildlife/squirrel.glb',gltf=>{
       const asset=new SquirrelAsset(gltf.scene)
@@ -111,6 +118,7 @@ export function Wildlife({height,solids,player}:Props) {
         frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
         population.refresh(player.position,visible)
         if (import.meta.env.DEV) {
+          if(robins) canvas.dataset.robins=JSON.stringify(robins.diagnostics())
           if(squirrels) canvas.dataset.squirrels=JSON.stringify(squirrels.diagnostics())
           if(foxes) canvas.dataset.foxes=JSON.stringify(foxes.diagnostics())
           if(rabbits) canvas.dataset.rabbits=JSON.stringify(rabbits.diagnostics())
@@ -120,6 +128,7 @@ export function Wildlife({height,solids,player}:Props) {
       }
       manager.advance(dt)
       manager.updateVisuals()
+      robins?.update(dt,camera.position)
       squirrels?.update(dt,player.position)
       foxes?.update(dt,player.position)
       rabbits?.update(dt,player.position)
@@ -132,6 +141,7 @@ export function Wildlife({height,solids,player}:Props) {
       frame.current=null
       studio?.dispose()
       overlay?.dispose()
+      robins?.dispose()
       squirrels?.dispose()
       foxes?.dispose()
       rabbits?.dispose()
@@ -139,6 +149,7 @@ export function Wildlife({height,solids,player}:Props) {
       population.dispose()
       manager.dispose()
       if (import.meta.env.DEV) {
+        delete canvas.dataset.robins
         delete canvas.dataset.squirrels
         delete canvas.dataset.foxes
         delete canvas.dataset.rabbits

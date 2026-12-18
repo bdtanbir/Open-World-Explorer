@@ -1,3 +1,6 @@
+import { RobinBehavior } from './robinBehavior'
+import { FlightWorld } from './flightWorld'
+import { PerchSystem } from './perching'
 import type { Solid } from '../island/scenery'
 import { SquirrelMotion } from './squirrelMotion'
 import { FoxBehavior } from './foxBehavior'
@@ -21,6 +24,7 @@ export type Territory = Location & { id:string, species:Resident, radius:number,
 export interface Individual extends Animal {
   species: Resident
   motion?: GroundMotion
+  robin?: RobinBehavior
   squirrel?: SquirrelMotion
   fox?: FoxBehavior
   rabbit?: RabbitBehavior
@@ -162,6 +166,7 @@ export function distribute(sample:Environment['sample'],seed:number) {
 export class Population {
   private grid=new HomeGrid<Location & {animal:Individual}>()
   private nearby:Array<Location & {animal:Individual}>=[]
+  private perches?:PerchSystem
   private active=new Map<Individual,()=>void>()
   private initialized=false
   private disposed=false
@@ -172,23 +177,37 @@ export class Population {
     for (const animal of residents) {
       const item={...animal.position,animal}
       this.grid.add(item)
-      if (!world || !walksOnGround(animal.species)) continue
+      if (!world) continue
       const species=animal.species
       let seed=manager.seed
       for (const letter of animal.id) seed=Math.imul(seed,31)+letter.charCodeAt(0)
+      const moved=()=>this.grid.move(item,animal.position)
+      if(species==='robin' && solids){
+        if(!this.perches){
+          const air=new FlightWorld(world.height,solids,(x,y,z,r)=>world.structure(x,y-r,z,r),
+            (x,y,z,r)=>{
+              this.grid.nearby({x,z},r+.4,neighbors)
+              return neighbors.some(other=>other.animal.squirrel &&
+                (other.animal.position.y-y)**2+distanceSq(other,{x,z})<(r+.17)**2)
+            })
+          this.perches=new PerchSystem(air,solids)
+        }
+        animal.robin=new RobinBehavior(animal,world,this.perches,wildlifeRandom(seed),hour,moved)
+        continue
+      }
+      if(!walksOnGround(species))continue
       const occupied=(x:number,z:number,radius:number)=>{
         const point={x,z}
         this.grid.nearby(point,radius+1,neighbors)
         for (const other of neighbors) {
           if (other===item) continue
-          if(other.animal.squirrel?.airborne && other.animal.position.y>animal.position.y+1)continue
+          if((other.animal.squirrel?.airborne || other.animal.robin?.aloft) && other.animal.position.y>animal.position.y+1)continue
           const name=other.animal.species
           const separation=radius+(walksOnGround(name) ? groundProfiles[name].radius : .2)+.25
           if (distanceSq(other,point)<separation**2 && distanceSq(other,point)<=distanceSq(other,item)) return true
         }
         return false
       }
-      const moved=()=>this.grid.move(item,animal.position)
       if(species==='squirrel' && solids){
         const squirrel=new SquirrelMotion(animal,world,wildlifeRandom(seed),occupied,moved,solids)
         animal.squirrel=animal.motion=squirrel
@@ -255,6 +274,7 @@ export class Population {
     if (this.disposed) return
     for (const [animal,remove] of this.active) {
       if (distanceSq(player,animal.position)+(player.y-animal.position.y)**2>100**2 && !visible(animal.position)) {
+        animal.robin?.setTier('dormant')
         remove()
         this.active.delete(animal)
       }
@@ -264,7 +284,7 @@ export class Population {
       if (this.active.has(animal)) continue
       if (distanceSq(player,animal.position)+(player.y-animal.position.y)**2>85**2) continue
       if (this.initialized && visible(animal.position)) continue
-      this.active.set(animal,this.manager.register(animal))
+      this.active.set(animal,this.manager.register(animal.robin??animal))
     }
     this.initialized=true
   }
@@ -274,6 +294,8 @@ export class Population {
     for (const remove of this.active.values()) remove()
     this.active.clear()
     for (const animal of this.residents) {
+      animal.robin?.release()
+      delete animal.robin
       delete animal.motion
       if(animal.squirrel){
         delete animal.squirrel
@@ -293,5 +315,6 @@ export class Population {
         delete animal.update
       }
     }
+    this.perches?.dispose()
   }
 }

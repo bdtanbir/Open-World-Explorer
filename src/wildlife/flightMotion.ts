@@ -46,14 +46,14 @@ export class FlightMotion implements Motion {
   get speed(){return this.current.speed}
   get distance(){return this.travelled}
 
-  constructor(readonly id:string,readonly profile:FlightProfile,readonly perches:PerchSystem,site:Support){
+  constructor(readonly id:string,readonly profile:FlightProfile,readonly perches:PerchSystem,site:Support,initialYaw=bearing(site.exit)){
     if(!perches.reserve(site,profile,id,true))throw Error('Unsafe or occupied start')
     this.support=site
     this.position.copy(anchor(site,profile))
     this.current.normal.copy(site.normal)
     this.lastSafe.copy(this.position)
     perches.world.track(id,this.position,profile.foldedWidth/2)
-    this.current.yaw=bearing(site.exit)
+    this.current.yaw=initialYaw
     this.set(site.branch?'perched':'grounded')
     this.save()
     this.interpolate(1)
@@ -260,10 +260,23 @@ export class FlightMotion implements Motion {
     if(this.blocked || Math.abs(wrap(c.yaw-this.desired))>1.05)speed=p.landingSpeed
     c.speed=toward(c.speed,speed,(speed>c.speed?p.acceleration:p.deceleration)*dt)
     const climb=this.state==='glide'?-c.speed/p.glideRatio:this.vertical
-    const dy=clamp(climb,-p.descentRate,p.climbRate)
+    let dy=clamp(climb,-p.descentRate,p.climbRate)
+    let forward=c.speed
+    // A short, steep approach can reach the gate horizontally before the
+    // body reaches its height. Split speed along the remaining 3D segment.
+    if(this.target && !this.blocked){
+      const offset=this.offset.subVectors(this.goal,this.position)
+      const horizontal=Math.hypot(offset.x,offset.z)
+      const direct=bearing(offset)
+      if(Math.abs(wrap(direct-c.yaw))<.35 && Math.abs(wrap(direct-this.desired))<.35){
+        dy=clamp(c.speed*offset.y/d,-p.descentRate,p.climbRate)
+        forward=c.speed*horizontal/d
+        if(Math.abs(offset.y)>.001)forward=Math.min(forward,horizontal*Math.abs(dy/offset.y))
+      }
+    }
     const next=this.next.copy(this.position)
     this.direction.set(Math.sin(c.yaw),0,Math.cos(c.yaw))
-    next.addScaledVector(this.direction,dt*c.speed)
+    next.addScaledVector(this.direction,dt*forward)
     next.y+=dt*dy
     if(this.travel(next,p.wingspan/2,this.leaving))return
     if(this.target){this.abort();return}
