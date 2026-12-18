@@ -54,7 +54,7 @@ export class FlightMotion implements Motion {
     this.lastSafe.copy(this.position)
     perches.world.track(id,this.position,profile.foldedWidth/2)
     this.current.yaw=initialYaw
-    this.set(site.branch?'perched':'grounded')
+    this.set(site.branch||site.rock?'perched':'grounded')
     this.save()
     this.interpolate(1)
   }
@@ -73,7 +73,7 @@ export class FlightMotion implements Motion {
     const s=this.support,p=this.profile
     if(!s||!this.settled||this.suspended||this.disposed||!this.perches.valid(s,p,this.id))return false
     this.corridor.copy(gate(s,p))
-    if(!s.branch && p.launchRun){
+    if(!s.branch && !s.rock && p.launchRun){
       const run=this.position.clone().addScaledVector(s.exit,p.launchRun)
       const world=this.perches.world
       const steps=Math.ceil(p.launchRun/p.bodyRadius)
@@ -181,7 +181,7 @@ export class FlightMotion implements Motion {
       if(this.time<.32 || Math.abs(wrap(yaw-c.yaw))>.01)return
       if(!this.perches.valid(site,p,this.id)){
         this.runTo=undefined
-        this.set(site.branch?'perched':'grounded')
+        this.set(site.branch||site.rock?'perched':'grounded')
         return
       }
       this.set('takeoff')
@@ -196,7 +196,7 @@ export class FlightMotion implements Motion {
       this.runTo=undefined
       if(this.position.distanceToSquared(anchor(site,p))<1e-8){
         c.speed=0
-        this.set(site.branch?'perched':'grounded')
+        this.set(site.branch||site.rock?'perched':'grounded')
         return
       }
       this.depart(site)
@@ -233,7 +233,7 @@ export class FlightMotion implements Motion {
       this.support=site
       this.target=undefined
       c.speed=0
-      this.set(site.branch?'perched':'grounded')
+      this.set(site.branch||site.rock?'perched':'grounded')
     }
   }
 

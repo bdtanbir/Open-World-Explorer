@@ -27,16 +27,17 @@ for(const [mode,states] of [
   })
 }
 
-test('ordinary island loads Robins without diagnostic fixtures, guides or Gulls',async({page})=>{
+test('ordinary island loads Robins and Gulls without diagnostic fixtures or guides',async({page})=>{
   await page.goto('/?site=river&still')
   const canvas=page.locator('canvas[data-squirrels][data-wildlife]')
   await expect(canvas).toBeVisible({timeout:30000})
   await expect(canvas).toHaveAttribute('data-robins',/robin:/)
+  await expect(canvas).toHaveAttribute('data-gulls',/\[/)
   expect(await canvas.getAttribute('data-flight')).toBeNull()
   expect(JSON.parse(await canvas.getAttribute('data-wildlife')??'{}').total).toBe(91)
   await expect(page.getByText(/Flight Studio/i)).toHaveCount(0)
   expect(await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>
-    /FlightStudio|flightFixtures|\/gull\.glb/.test(e.name)))).toBe(false)
+    /FlightStudio|flightFixtures/.test(e.name)))).toBe(false)
 })
 
 test('traffic studio activates 26 synthetic rigs without changing resident counts',async({page})=>{

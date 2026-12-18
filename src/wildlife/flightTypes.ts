@@ -34,6 +34,7 @@ export interface Support {
   normal:Vector3
   // Horizontal unit vector pointing away from the contact into clear air.
   exit:Vector3
+  rock?:Solid
   branch?:{tree:Solid,index:number,t:number,radius:number,tangent:Vector3}
 }
 

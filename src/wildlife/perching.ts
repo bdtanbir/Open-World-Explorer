@@ -19,6 +19,7 @@ type Candidate=Location & {site:Support}
 type Claim={site:Support,owner:string,radius:number,occupied:boolean}
 
 export class PerchSystem {
+  private rocks=new HomeGrid<Candidate>()
   private grid=new HomeGrid<Candidate>()
   private nearby:Candidate[]=[]
   private claims=new Map<string,Claim>()
@@ -26,6 +27,13 @@ export class PerchSystem {
   private end=new Vector3()
   constructor(readonly world:FlightWorld,solids:readonly Solid[]){
     solids.forEach((tree,id)=>{
+      // The unrotated unit icosahedron has a horizontal ridge at y=.85065.
+      if(tree.kind==='rock' && tree.radius>=.65){
+        const point=new Vector3(tree.x,tree.y+.850650808*.82*tree.radius,tree.z)
+        if(point.y>world.surface(point.x,point.z)+.36)
+          this.rocks.add({...tree,site:{key:'rock:'+id,rock:tree,point,
+            normal:new Vector3(0,1,0),exit:new Vector3(0,0,1)}})
+      }
       if(!tree.tree || tree.angle===undefined)return
       tree.limbs?.forEach((limb,index)=>{
         const {branch,radius,direction,horizontal,normal}=branchGeometry(tree,limb)
@@ -41,6 +49,11 @@ export class PerchSystem {
         }
       })
     })
+  }
+
+  rockSites(center:Location,range:number,p:FlightProfile){
+    this.rocks.nearby(center,range,this.nearby)
+    return this.nearby.filter(({site})=>this.free(site,p)).map(({site})=>site)
   }
 
   candidates(center:Location,range:number,p:FlightProfile,limit=12){
@@ -65,7 +78,7 @@ export class PerchSystem {
     const start=this.start.copy(site.point).addScaledVector(site.normal,p.footDrop)
     const end=this.end.copy(start).addScaledVector(site.exit,p.launchDistance)
     end.y+=Math.max(p.minClearance,p.wingspan*.6)
-    if(!site.branch && Math.abs(this.world.surface(start.x,start.z)-site.point.y)>.08)return false
+    if(!site.branch && !site.rock && Math.abs(this.world.surface(start.x,start.z)-site.point.y)>.08)return false
     if(!this.world.corridor(start,end,Math.max(p.bodyRadius,p.foldedWidth/2),site,owner))return false
     start.lerp(end,.48)
     return this.world.corridor(start,end,p.wingspan*.5,site,owner)

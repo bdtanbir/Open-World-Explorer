@@ -115,7 +115,7 @@ export function Island() {
     }})
     return ()=>useMapSource.setState({height:undefined,source:undefined})
   },[terrain,landscape,survey])
-  const [x,z] = survey ? starts.forest : site && Object.hasOwn(starts,site) ? starts[site] : starts.river
+  const [x,z] = survey ? starts.forest : import.meta.env.DEV && site==='gulls' ? [38,-194] : site && Object.hasOwn(starts,site) ? starts[site] : starts.river
   return <>
     {survey && <Survey view={survey} landscape={landscape} />}
     <Sky atmosphere={atmosphere} />

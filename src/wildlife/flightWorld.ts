@@ -87,6 +87,9 @@ export class FlightWorld {
         if(solid.tree){
           if(y>=item.y-r && y<=item.y+solid.radius*40+r &&
              (x-item.x)**2+(z-item.z)**2<(r+solid.radius)**2)return false
+        }else if(solid===support?.rock){
+          // Only relax the spherical approximation above the landing ridge.
+          if(y<support.point.y+Math.min(r,.08))return false
         }else if(p.distanceToSquared(item)<(r+solid.radius)**2)return false
       }
       for(const s of segments){
