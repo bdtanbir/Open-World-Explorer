@@ -1,3 +1,5 @@
+import { Dragonflies } from './dragonflies'
+import { dragonflyGroup } from './dragonflyRendering'
 import { Butterflies } from './butterflies'
 import { butterflyGroup } from './butterflyRendering'
 import { troutGroup } from './troutRendering'
@@ -67,6 +69,10 @@ export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
     },()=>useRuntime.getState().minute/60,solids,aquaticWorld)
     const butterflies=population.air && new Butterflies(plants,population.air,player,sample,
       ()=>useRuntime.getState().minute/60,()=>wind.value)
+    const dragonflies=population.air && new Dragonflies(plants,solids,population.air,player,sample,
+      ()=>useRuntime.getState().minute/60,()=>wind.value)
+    const darters=dragonflyGroup(scene)
+    const watchDragonfly=import.meta.env.DEV && new URLSearchParams(location.search).has('dragonfly')
     const insects=butterflyGroup(scene)
     const observe=import.meta.env.DEV && new URLSearchParams(location.search).has('butterfly')
     const trout=troutGroup(population,scene)
@@ -77,7 +83,7 @@ export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
       if(event.key==='0')tracking=!tracking
       if(follow&&event.key==='9')follow=population.residents.find(a=>a.id==='trout:9')?.trout
     }
-    if(follow||observe)window.addEventListener('keydown',changeFish)
+    if(follow||observe||watchDragonfly)window.addEventListener('keydown',changeFish)
     const frustum=new Frustum(), matrix=new Matrix4(), bounds=new Sphere()
     bounds.radius=2
     const visible=(p:Point)=>{
@@ -209,6 +215,21 @@ export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
         }
         insects.update(butterflies.active.values(),camera.position)
       }
+      if(dragonflies){
+        dragonflies.update(dt)
+        if(watchDragonfly){
+          const b=[...dragonflies.active.values()].find(b=>b.home.seed===1)
+          if(b){
+            const {pose,activity,fore,hind}=b
+            if(tracking){
+              camera.position.set(pose.x-.16,pose.y+.18,pose.z+.13)
+              camera.lookAt(pose)
+            }
+            canvas.dataset.dragonfly=JSON.stringify({pose,activity,fore,hind,tracking,count:dragonflies.active.size})
+          }
+        }
+        darters.update(dragonflies.active.values(),camera.position)
+      }
       trout.update(camera.position)
       robins?.update(dt,camera.position)
       gulls?.update(dt,camera.position)
@@ -232,6 +253,9 @@ export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
       window.removeEventListener('keydown',changeFish)
       delete canvas.dataset.trout
       delete canvas.dataset.butterfly
+      delete canvas.dataset.dragonfly
+      darters.dispose()
+      dragonflies?.dispose()
       insects.dispose()
       butterflies?.dispose()
       trout.dispose()

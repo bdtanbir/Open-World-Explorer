@@ -121,6 +121,7 @@ export function Island() {
     return ()=>useMapSource.setState({height:undefined,source:undefined})
   },[terrain,landscape,survey])
   const [x,z] = survey ? starts.forest
+    : site==='dragonfly' ? [-2.5,97.5]
     : site==='butterfly' ? [-6.5,141]
     : site==='trout' ? [-2,104]
     : site==='ducks' ? [100,85]
