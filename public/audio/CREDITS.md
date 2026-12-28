@@ -22,3 +22,10 @@ deer snort, fox bark, rabbit grunt and squirrel chatter. The CC0 field
 recording credits above apply only to the ambient tracks.
 
 Foot and claw impacts are synthesized in `src/audio/ground.ts`.
+
+## Bird calls (11.20-C)
+
+The mono WAVs in `wildlife/robin.wav`, `wildlife/gull.wav` and
+`wildlife/duck.wav` are synthetic sound effects made with OpenAI Sound.
+They were trimmed, filtered and faded for individual playback. Wing strokes
+and gliding air noise are synthesized in `src/audio/birds.ts`.

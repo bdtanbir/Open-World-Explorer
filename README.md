@@ -272,3 +272,12 @@ kinematic capsule handles movement before each physics step. The camera
 tracks the interpolated body and sweeps a sphere for obstruction.
 The development canvas exposes sampled motion data for browser tests.
 The HUD reports short-term FPS, which varies with GPU load and browser throttling.
+
+### Bird audio (11.20-C)
+
+Robin song follows the singing state. Gulls call on alert and mallards
+quack when startled before flight. Nearby birds share a short call cooldown
+per species. Wing noise follows downstrokes, with a single soft air rush
+when entering a fast glide. Folded wings and sustained glides do not flap.
+These foreground sounds use the same Master and spatial effects path as
+ground animals. The forest ambience remains independent.

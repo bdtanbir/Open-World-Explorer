@@ -5,7 +5,7 @@ import type {Individual} from '../src/wildlife/population'
 test('gate rabbits share a single alarm and land audibly during a sprint',async({page})=>{
   const assets:string[]=[]
   page.on('response',response=>{
-    if(response.url().includes('/audio/wildlife/'))assets.push(response.url())
+    if(/\/audio\/wildlife\/(deer|fox|rabbit|squirrel)\.wav$/.test(response.url()))assets.push(response.url())
   })
   await page.goto('/?site=gate&hour=14&still')
   const canvas=page.locator('canvas[data-rabbits]')

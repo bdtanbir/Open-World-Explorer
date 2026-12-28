@@ -1,3 +1,4 @@
+import {BirdSounds} from '../audio/birds'
 import {GroundSounds} from '../audio/ground'
 import {useMix} from '../audio/mix'
 import { Dragonflies } from './dragonflies'
@@ -172,6 +173,7 @@ export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
         if (!disposed) overlay=createOverlay(canvas,population,sample)
       })
     }
+    let birdSounds:BirdSounds|undefined
     let groundSounds:GroundSounds|undefined
     frame.current=({camera},dt)=>{
       elapsed+=dt
@@ -196,9 +198,12 @@ export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
       const audio=useMix.getState().wildlife
       if(groundSounds?.audio!==audio){
         groundSounds?.dispose()
+        birdSounds?.dispose()
+        birdSounds=audio?new BirdSounds(audio,manager,population.residents):undefined
         groundSounds=audio?new GroundSounds(audio,manager,population.residents):undefined
       }
       groundSounds?.update()
+      birdSounds?.update()
       if(follow){
         const {center,activity,splashes,pitch}=follow
         const {x,y,z}=center,w=water(x,z)!
@@ -274,6 +279,7 @@ export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
       rabbits?.dispose()
       herd?.dispose()
       groundSounds?.dispose()
+      birdSounds?.dispose()
       population.dispose()
       manager.dispose()
       if (import.meta.env.DEV) {
