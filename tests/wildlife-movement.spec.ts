@@ -284,3 +284,24 @@ test('optional destination speed bounds cruising and leaves default routes uncha
     }
   }
 })
+
+test('stationary visual frames reuse terrain contact until heading or position changes',()=>{
+  let probes=0
+  const {motion,animal}=fixture((x,z)=>{probes++;return 4+.1*(x-40)+.2*(z-130)})
+  const initial={...motion.pose}
+  probes=0
+  for(let frame=0;frame<120;frame++){
+    // Squirrel hops offset the rendered pose after each ground sample.
+    motion.pose.y+=.1
+    motion.interpolate((frame%3)/3)
+  }
+  expect(motion.pose).toEqual(initial)
+  expect(probes).toBe(0)
+  motion.respond(motion.yaw+.5,0)
+  motion.step(.05)
+  motion.interpolate(1)
+  expect(motion.pose.pitch).not.toBe(initial.pitch)
+  animal.position.x+=1
+  motion.interpolate(1)
+  expect(motion.pose.y).toBeCloseTo(4.1)
+})

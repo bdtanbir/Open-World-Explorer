@@ -339,6 +339,10 @@ export class GroundMotion {
     this.interpolateGround(alpha)
   }
 
+  // Island terrain is static. Keep contact separate from the animated pose
+  // because squirrels add a hop offset after ground interpolation.
+  private readonly contact={x:NaN,z:NaN,heading:NaN,y:0,pitch:0,roll:0}
+
   private interpolateGround(alpha:number) {
     this.hop?.interpolate(alpha)
     const pose=this.pose, from=this.previous, to=this.position
@@ -348,10 +352,19 @@ export class GroundMotion {
     pose.speed=this.previousSpeed+(this.speed-this.previousSpeed)*alpha
     pose.distance=this.travelled-this.stride*(1-alpha)
     const {x,z,heading}=pose
-    const r=this.profile.radius, dx=Math.sin(heading)*r,dz=Math.cos(heading)*r
-    const height=this.world.height
-    pose.y=height(x,z)
-    pose.pitch=Math.atan2(height(x+dx,z+dz)-height(x-dx,z-dz),2*r)
-    pose.roll=Math.atan2(height(x+dz,z-dx)-height(x-dz,z+dx),2*r)
+    const contact=this.contact
+    if(x!==contact.x || z!==contact.z || heading!==contact.heading){
+      contact.x=x
+      contact.z=z
+      contact.heading=heading
+      const r=this.profile.radius, dx=Math.sin(heading)*r,dz=Math.cos(heading)*r
+      const height=this.world.height
+      contact.y=height(x,z)
+      contact.pitch=Math.atan2(height(x+dx,z+dz)-height(x-dx,z-dz),2*r)
+      contact.roll=Math.atan2(height(x+dz,z-dx)-height(x-dz,z+dx),2*r)
+    }
+    pose.y=contact.y
+    pose.pitch=contact.pitch
+    pose.roll=contact.roll
   }
 }
