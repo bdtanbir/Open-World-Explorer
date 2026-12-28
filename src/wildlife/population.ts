@@ -1,3 +1,4 @@
+import { disturbance } from './threats'
 import { TroutBehavior } from './troutBehavior'
 import { DuckBehavior } from './duckBehavior'
 import type { AquaticWorld } from './aquaticMotion'
@@ -27,6 +28,7 @@ type Candidate = Location & { sample:HabitatSample, region:number }
 export type Territory = Location & { id:string, species:Resident, radius:number, region:number }
 export interface Individual extends Animal {
   species: Resident
+  disturbance?:()=>Individual|undefined
   motion?: GroundMotion
   trout?: TroutBehavior
   duck?: DuckBehavior
@@ -192,6 +194,8 @@ export class Population {
   constructor(private manager:WildlifeSimulation,readonly residents:readonly Individual[],world?:GroundWorld, hour=()=>14, solids?:readonly Solid[],aquatic?:AquaticWorld) {
     const groups=new Map<string,Individual[]>()
     const neighbors:typeof this.nearby=[]
+    const awake=(animal:Individual)=>manager.isAwake(animal.id)
+    const crossing:Individual[]=[]
     for (const animal of residents) {
       const item={...animal.position,animal}
       this.grid.add(item)
@@ -200,6 +204,12 @@ export class Population {
       let seed=manager.seed
       for (const letter of animal.id) seed=Math.imul(seed,31)+letter.charCodeAt(0)
       const moved=()=>this.grid.move(item,animal.position)
+      if(species!=='fox' && species!=='rabbit'){
+        animal.disturbance=()=>{
+          this.grid.nearby(item,species==='trout'?2.4:9,neighbors)
+          return disturbance(animal,neighbors,world,awake)
+        }
+      }
       if(species==='trout' && aquatic){
         const school=groups.get(animal.home.id)??[]
         school.push(animal)
@@ -211,9 +221,16 @@ export class Population {
         if(!this.perches){
           const air=new FlightWorld(world.height,solids,(x,y,z,r)=>world.structure(x,y-r,z,r),
             (x,y,z,r)=>{
-              this.grid.nearby({x,z},r+.4,neighbors)
-              return neighbors.some(other=>other.animal.squirrel &&
-                (other.animal.position.y-y)**2+distanceSq(other,{x,z})<(r+.17)**2)
+              // Birds and bank-walking ducks share the same ground footprints.
+              this.grid.nearby({x,z},r+groundProfiles.deer.radius,neighbors)
+              for(const other of neighbors){
+                const a=other.animal
+                if(!walksOnGround(a.species)||!this.active.has(a))continue
+                const radius=groundProfiles[a.species].radius
+                const dy=Math.max(0,Math.abs(y-a.position.y-radius)-radius)
+                if(dy*dy+distanceSq(other,{x,z})<(r+radius)**2)return true
+              }
+              return false
             })
           this.perches=new PerchSystem(air,solids)
         }
@@ -258,9 +275,22 @@ export class Population {
         }
         return false
       }
+      // Only steer ordinary ground routes. Hops and committed hunts keep
+      // their own direction and still check every step against occupancy.
+      const traffic=()=>{
+        this.grid.nearby(item,2.5,neighbors)
+        crossing.length=0
+        for(const {animal:other} of neighbors){
+          if(other.species===species || other.trout || !awake(other))continue
+          if(Math.abs(other.position.y-animal.position.y)>1)continue
+          crossing.push(other)
+        }
+        return crossing
+      }
       if(species==='squirrel' && solids){
         const squirrel=new SquirrelMotion(animal,world,wildlifeRandom(seed),occupied,moved,solids)
         animal.squirrel=animal.motion=squirrel
+        squirrel.traffic=traffic
         animal.update=(dt,env,tier)=>{
           if(tier!=='dormant')squirrel.update(dt,hour(),env.player)
         }
@@ -300,6 +330,7 @@ export class Population {
         }
       }
       if(species==='deer'){
+        animal.motion.traffic=traffic
         const group=groups.get(animal.home.id)??[]
         for(const member of group){
           member.motion!.companions.push(animal)
@@ -319,7 +350,7 @@ export class Population {
         animal.update=(dt,env,tier)=>{
           if(tier==='dormant') return
           const now=hour()
-          response.update(dt,now,env.player)
+          response.update(dt,now,env.player,animal.disturbance)
           routine.update(dt,now,response.state!=='calm')
         }
       }
@@ -373,6 +404,7 @@ export class Population {
       delete animal.gull
       animal.robin?.release()
       delete animal.robin
+      delete animal.disturbance
       delete animal.motion
       if(animal.squirrel){
         delete animal.squirrel

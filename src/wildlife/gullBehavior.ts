@@ -95,6 +95,13 @@ export class GullBehavior implements Animal {
     if(this.aware && d<(this.perched?3:4.5)+3.6*noise){
       this.pressure=3.5
       this.danger.copy(p)
+    }else if(!this.aloft){
+      const source=this.animal.disturbance?.()
+      if(source){
+        this.aware=true
+        this.danger.copy(source.position)
+        this.pressure=1.8
+      }
     }
   }
 

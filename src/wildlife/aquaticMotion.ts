@@ -100,7 +100,7 @@ export class AquaticMotion {
   }
 
   constructor(readonly id:string,readonly world:AquaticWorld,readonly profile:AquaticProfile,
-    x:number,z:number,depth=0,yaw=0){
+    x:number,z:number,depth=0,yaw=0,private bankOccupied?:Obstruction){
     const {radius,draft,speed,acceleration,turnRate,verticalSpeed,bank}=profile
     if(![radius,speed,acceleration,turnRate,verticalSpeed,...(bank?[bank.speed,bank.maxGrade]:[])]
       .every(n=>Number.isFinite(n)&&n>0)||!Number.isFinite(depth+draft+yaw)||depth<0||draft<0)
@@ -156,6 +156,7 @@ export class AquaticMotion {
         if(Math.abs(w.bed-last.bed)>bank.maxGrade*length/count+.00001)return false
       }
       q.set(x,Math.max(q.y,floor),z)
+      if(bank && w.depth<=radius+this.profile.draft && this.bankOccupied?.(x,q.y,z,radius))return false
       if(!this.world.clear(this.id,q,radius))return false
     }
     return true

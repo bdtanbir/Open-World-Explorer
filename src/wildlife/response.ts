@@ -59,7 +59,7 @@ export class DeerResponse {
     this.age=0
   }
 
-  update(dt:number,hour:number,player:Environment['player']){
+  update(dt:number,hour:number,player:Environment['player'],observe?:()=>{position:Point}|undefined){
     this.age+=dt
     this.still=player.speed>.2 || !this.danger ? 0 : this.still+dt
     this.nextCheck-=dt
@@ -70,6 +70,14 @@ export class DeerResponse {
       // Only direct observations generate alarms, so they cannot echo.
       if((this.danger>=.35 && last<.35) || (this.danger>=.75 && last<.75))
         this.warn(this.source,this.danger>=.75)
+      // Watch local movement without broadcasting a predator alarm to the herd.
+      if(!this.danger && this.signal<.16 && this.routine.state!=='sleep'){
+        const source=observe?.()
+        if(source){
+          Object.assign(this.source,source.position)
+          this.signal=.28
+        }
+      }
     }
     const target=Math.max(this.danger,this.signal)
     this.signal=Math.max(0,this.signal-(this.signal>.7 ? .13 : .22)*dt)

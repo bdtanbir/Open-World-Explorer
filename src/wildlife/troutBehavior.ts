@@ -23,6 +23,7 @@ export class TroutBehavior implements Animal {
   splashes=0
   private remaining:number
   private ripple=0
+  private disturbanceCheck=0
   private rethink=0
   private jumpIn:number
   private bearing:number
@@ -71,12 +72,25 @@ export class TroutBehavior implements Animal {
       if(tier==='near')m.world.wakes.emit(this.id,p.x,p.z,1)
       this.jumpIn=35+this.random()*65
     }
-    if(Math.hypot(dx,dz)<2.1+Math.min(2,env.player.speed*.45)){
+    const playerNear=Math.hypot(dx,dz)<2.1+Math.min(2,env.player.speed*.45)
+    this.disturbanceCheck-=dt
+    if(playerNear){
       this.activity='escape'
       this.remaining=1.4
       this.bearing=Math.atan2(dx,dz)
       this.depth=.38
-    }else if(this.remaining<=0){
+    }else if(this.disturbanceCheck<=0 && (this.activity!=='escape'||this.remaining<=.85)){
+      this.disturbanceCheck=.25
+      const duck=this.fish.disturbance?.()
+      if(duck){
+        this.activity='escape'
+        // Hold the escape course through brief gaps between wake samples.
+        this.remaining=1.15
+        this.bearing=Math.atan2(p.x-duck.position.x,p.z-duck.position.z)
+        this.depth=.38
+      }
+    }
+    if(this.remaining<=0){
       const roll=this.random()
       if(this.activity==='rise' && this.jumpIn<=0 && tier==='near' && w.depth>.4 &&
           w.surface-p.y<.085 && m.velocity.length()>.15){

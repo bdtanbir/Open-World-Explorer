@@ -113,6 +113,13 @@ export class SquirrelMotion extends GroundMotion {
       if(this.alarm && d<6+5*noise){
         this.danger=2.4
         Object.assign(this.source,q)
+      }else if(!this.climb){
+        const source=this.resident.disturbance?.()
+        if(source){
+          this.alarm=true
+          this.danger=2.4
+          Object.assign(this.source,source.position)
+        }
       }
     }
     if(this.climb)return

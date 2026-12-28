@@ -165,18 +165,26 @@ export class GroundMotion {
     return false
   }
 
+  traffic?:()=>readonly Individual[]
+
   // Bend away before the hard footprint check. Limit the deflection so
   // pressure from behind cannot reverse an escape or prevent arrival.
   private spaced(yaw:number) {
+    const crossing=this.traffic?.()
+    const bias=this.separation(yaw,this.companions,3.5)
+    return yaw+clamp(bias+(crossing?this.separation(yaw,crossing,2.5):0),.85)
+  }
+
+  private separation(yaw:number,others:readonly Individual[],range:number){
     let turn=0
-    for(const other of this.companions){
+    for(const other of others){
       const dx=other.position.x-this.position.x,dz=other.position.z-this.position.z
       const d=Math.hypot(dx,dz)
-      if(d>=3.5) continue
+      if(d>=range) continue
       const angle=wrap(Math.atan2(dx,dz)-yaw)
-      if(Math.abs(angle)<1.5) turn+=(angle<0?1:-1)*(3.5-d)*.55*Math.cos(angle)
+      if(Math.abs(angle)<1.5) turn+=(angle<0?1:-1)*(range-d)*.55*Math.cos(angle)
     }
-    return yaw+clamp(turn,.85)
+    return turn
   }
 
   private choose() {
@@ -222,8 +230,9 @@ export class GroundMotion {
       const prey=this.animal.fox?.prey
       const ahead=Math.min(1.1+this.speed*this.speed/(2*escapeAcceleration),
         prey?Math.max(.05,distance(this.position,prey.position)-.85):Infinity)
+      const heading=this.spaced(this.desired)
       for(const angle of angles){
-        const yaw=this.spaced(this.desired)+angle*this.side
+        const yaw=heading+angle*this.side
         if(!this.clear(yaw,ahead)) continue
         this.desired=yaw
         this.blocked=false

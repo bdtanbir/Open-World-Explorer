@@ -36,6 +36,7 @@ export class DuckBehavior implements Animal {
   private nest:Vector3
   private danger=new Vector3()
   private alarm=0
+  private startledBySprint=false
   private timer:number
   private check=0
   private retry=0
@@ -47,7 +48,7 @@ export class DuckBehavior implements Animal {
   private heading=new Vector3()
   private aim=new Vector3()
 
-  constructor(animal:Individual,private terrain:GroundWorld,private water:AquaticWorld,
+  constructor(private animal:Individual,private terrain:GroundWorld,private water:AquaticWorld,
     private perches:PerchSystem,private random:()=>number,private hour:()=>number,
     private moved:()=>void,private flock:Individual[]){
     this.id=animal.id
@@ -58,12 +59,15 @@ export class DuckBehavior implements Animal {
     this.timer=.45+random()*1.6
     this.bankIn=1.5+random()*5
     this.flightIn=27+random()*17
-    this.swim=new AquaticMotion(this.id,water,swim,x,z,0,random()*tau)
+    this.swim=new AquaticMotion(this.id,water,swim,x,z,0,random()*tau,perches.world.occupied)
     this.sync()
     this.interpolate(1)
   }
   get aloft(){return !!this.flight&&!this.flight.settled}
   get threatened(){return this.alarm>0}
+  get disturbingWater(){
+    return !this.flight && this.swim.state!=='land' && this.swim.velocity.lengthSq()>.35**2
+  }
   get medium(){return this.aloft?'air':this.swim.state}
   get state(){return this.flight?.state??this.activity}
   private sync(){
@@ -232,6 +236,14 @@ export class DuckBehavior implements Animal {
       if(d<3.3+4.7*noise && (d<2+3*noise||this.terrain.visible?.(this.position,player.position,.15)!==false)){
         this.danger.copy(player.position)
         this.alarm=2.7
+        this.startledBySprint=player.speed>3
+      }else if(!this.flight){
+        const source=this.animal.disturbance?.()
+        if(source){
+          this.danger.copy(source.position)
+          this.alarm=1.8
+          this.startledBySprint=false
+        }
       }
       this.check=.12+this.random()*.14
     }
@@ -243,7 +255,7 @@ export class DuckBehavior implements Animal {
     if(this.threatened){
       if(this.retry<=0){
         this.retry=.9
-        if((env.player.speed>3||this.pose.position.distanceTo(this.danger)<2.6)&&this.launch())return
+        if((this.startledBySprint||this.pose.position.distanceTo(this.danger)<2.6)&&this.launch())return
         this.paddle(true)
       }
       return
@@ -288,7 +300,7 @@ export class DuckBehavior implements Animal {
         // Reserve the swimming footprint immediately. Keep rendering the
         // final flight pose until the wings have finished folding.
         const {x,z}=f.position
-        this.swim=new AquaticMotion(this.id,this.water,swim,x,z,0,f.pose.yaw)
+        this.swim=new AquaticMotion(this.id,this.water,swim,x,z,0,f.pose.yaw,this.perches.world.occupied)
         if(!descending){this.sync();return}
         this.splashes++
         for(const side of [-1,0,1]){

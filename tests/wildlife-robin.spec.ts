@@ -8,6 +8,7 @@ import { createHabitat } from '../src/wildlife/habitat'
 import { Population,distribute } from '../src/wildlife/population'
 import { WildlifeSimulation } from '../src/wildlife/simulation'
 import { createPlayerSnapshot } from '../src/wildlife/types'
+import { robinProfile } from '../src/wildlife/robinBehavior'
 import { RobinAsset,robinGroup } from '../src/wildlife/robinRendering'
 import { disposeRig } from '../src/wildlife/rendering'
 import { distanceSq } from '../src/wildlife/spatial'
@@ -225,7 +226,10 @@ test('coastal Robin sings on a branch and escapes a sprinting player in Chrome',
   const read=async()=>JSON.parse(await canvas.getAttribute('data-robins')??'[]')
     .find((b:{id:string})=>b.id==='robin:5')
   const z=async()=>JSON.parse(await canvas.getAttribute('data-motion')??'{}').z
+  // The coastal fox sends this robin to a more distant branch. Keep the
+  // perch within the camera's 27 m branch visibility range.
   await page.mouse.move(520,315)
+  await page.mouse.wheel(0,-500)
   await page.mouse.down()
   await page.mouse.move(573,305,{steps:6})
   await page.mouse.up()
@@ -235,7 +239,10 @@ test('coastal Robin sings on a branch and escapes a sprinting player in Chrome',
   expect(perched.spread).toBeLessThan(.1)
   await expect.poll(async()=>(await read())?.flight,{timeout:16000}).toBe('grounded')
   const ground=await read()
-  expect(ground.y).toBeLessThan(perched.y-1)
+  // The flight can end uphill of the perch. Check the feet against the
+  // terrain at the landing point instead of assuming a fixed altitude drop.
+  expect(perched.y-height(perched.x,perched.z)).toBeGreaterThan(1)
+  expect(Math.abs(ground.y-height(ground.x,ground.z)-robinProfile.footDrop)).toBeLessThan(.01)
   await page.keyboard.down('Shift')
   await page.keyboard.down('w')
   await expect.poll(async()=>{

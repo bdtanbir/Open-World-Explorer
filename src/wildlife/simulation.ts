@@ -29,6 +29,11 @@ export class WildlifeSimulation<T extends Actor=Animal> {
 
   get seconds(){return this.ticks/hz}
 
+  isAwake(id:string){
+    const entry=this.entries.get(id)
+    return !!entry && entry.tier!=='dormant'
+  }
+
   register(animal:T) {
     if (this.disposed) throw new Error('Wildlife simulation disposed')
     if (!animal.id.startsWith(animal.species+':') || this.entries.has(animal.id)) {
