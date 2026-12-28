@@ -281,3 +281,10 @@ per species. Wing noise follows downstrokes, with a single soft air rush
 when entering a fast glide. Folded wings and sustained glides do not flap.
 These foreground sounds use the same Master and spatial effects path as
 ground animals. The forest ambience remains independent.
+
+### River wildlife audio (11.20-D)
+
+Trout re-entry and duck water landings trigger a short splash. Routine
+swimming wakes stay quiet. Dragonflies flutter within four metres when
+starting patrol, hunting or escaping. Butterflies remain silent. The
+existing river and nighttime ambience continue independently.

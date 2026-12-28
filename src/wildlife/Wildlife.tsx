@@ -1,3 +1,4 @@
+import {RiverSounds} from '../audio/river'
 import {BirdSounds} from '../audio/birds'
 import {GroundSounds} from '../audio/ground'
 import {useMix} from '../audio/mix'
@@ -173,6 +174,7 @@ export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
         if (!disposed) overlay=createOverlay(canvas,population,sample)
       })
     }
+    let riverSounds:RiverSounds|undefined
     let birdSounds:BirdSounds|undefined
     let groundSounds:GroundSounds|undefined
     frame.current=({camera},dt)=>{
@@ -199,10 +201,12 @@ export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
       if(groundSounds?.audio!==audio){
         groundSounds?.dispose()
         birdSounds?.dispose()
+        riverSounds=audio?new RiverSounds(audio,population.residents):undefined
         birdSounds=audio?new BirdSounds(audio,manager,population.residents):undefined
         groundSounds=audio?new GroundSounds(audio,manager,population.residents):undefined
       }
       groundSounds?.update()
+      riverSounds?.update(manager)
       birdSounds?.update()
       if(follow){
         const {center,activity,splashes,pitch}=follow
@@ -230,7 +234,7 @@ export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
         insects.update(butterflies.active.values(),camera.position)
       }
       if(dragonflies){
-        dragonflies.update(dt)
+        dragonflies.update(dt,riverSounds)
         if(watchDragonfly){
           const b=[...dragonflies.active.values()].find(b=>b.home.seed===1)
           if(b){

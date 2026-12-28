@@ -1,3 +1,4 @@
+import type { RiverSounds } from '../audio/river'
 import { Group, InstancedMesh, Matrix4, Vector3 } from 'three'
 import { coast, waterways } from '../island/terrain'
 import type { Solid } from '../island/scenery'
@@ -72,7 +73,7 @@ export class Dragonflies {
     this.manager=new WildlifeSimulation<Dragonfly>(player,sample)
     for(const bank of dragonflyBanks(group,solids,air.height))this.grid.add(bank)
   }
-  update(dt:number){
+  update(dt:number,sounds?:RiverSounds){
     if(this.disposed)return
     this.elapsed+=dt
     if(this.elapsed>=.5){
@@ -99,6 +100,7 @@ export class Dragonflies {
     }
     this.manager.advance(dt)
     this.manager.updateVisuals()
+    if(sounds)for(const b of this.active.values())sounds.flight(b,this.manager)
   }
   dispose(){
     this.disposed=true
