@@ -124,7 +124,7 @@ export function distribute(sample:Environment['sample'],seed:number) {
     const waters=new Map<string,number>()
     const waterLimit=species==='duck' || species==='trout' ? basinLimits[species] : 0
     let count=0, groups=0
-    for (const {point} of ranked) {
+    for (const [rank,{point}] of ranked.entries()) {
       const {x,z,region}=point
       const [min,max]=p.group
       if (p.limit-count<min) break
@@ -163,6 +163,16 @@ export function distribute(sample:Environment['sample'],seed:number) {
       if (waterLimit) waters.set(water,used+members.length)
       counts.set(region,local+members.length)
       totals.set(region,total+members.length)
+      // Preserve the first fox territory and favour a clearing for the second.
+      if(species==='fox' && count===1){
+        const rabbits=residents.filter(a=>a.species==='rabbit')
+        const index=ranked.findIndex(({point},i)=>{
+          if(i<=rank || counts.has(point.region) || distanceSq(point,home)<(2*p.radius)**2)return false
+          const nearest=Math.min(...rabbits.map(a=>distanceSq(point,a.position)))
+          return nearest>=8**2 && nearest<=13**2 && fits(sample,species,point)
+        })
+        if(index>rank)ranked.splice(rank+1,0,...ranked.splice(index,1))
+      }
     }
   }
   return residents
@@ -175,6 +185,7 @@ export class Population {
   private nearby:Array<Location & {animal:Individual}>=[]
   private perches?:PerchSystem
   private active=new Map<Individual,()=>void>()
+  private absent=new Map<Individual,number>()
   private initialized=false
   private disposed=false
 
@@ -220,14 +231,29 @@ export class Population {
         continue
       }
       if(!walksOnGround(species))continue
+      const nearestVisible=(kind:'fox'|'rabbit',range:number)=>{
+        this.grid.nearby(item,range,neighbors)
+        let closest:Individual|undefined
+        let best=Infinity
+        for(const {animal:other} of neighbors){
+          if(animal.fox?.prey && animal.fox.prey!==other)continue
+          if(other.species!==kind || !this.active.has(other))continue
+          const d=distanceSq(item,other.position)
+          if(d>=best || (world.visible && !world.visible(animal.position,other.position,kind==='fox'?.27:.43)))continue
+          closest=other
+          best=d
+        }
+        return closest
+      }
       const occupied=(x:number,z:number,radius:number)=>{
         const point={x,z}
         this.grid.nearby(point,radius+1,neighbors)
         for (const other of neighbors) {
-          if (other===item) continue
+          if (other===item || this.absent.has(other.animal)) continue
           if((other.animal.squirrel?.airborne || other.animal.robin?.aloft || other.animal.gull?.aloft || other.animal.duck?.aloft) && other.animal.position.y>animal.position.y+1)continue
           const name=other.animal.species
-          const separation=radius+(walksOnGround(name) ? groundProfiles[name].radius : .2)+.25
+          const padding=animal.fox?.state==='pounce' && animal.fox.prey===other.animal ? 0 : .25
+          const separation=radius+(walksOnGround(name) ? groundProfiles[name].radius : .2)+padding
           if (distanceSq(other,point)<separation**2 && distanceSq(other,point)<=distanceSq(other,item)) return true
         }
         return false
@@ -245,7 +271,16 @@ export class Population {
         const fox=new FoxBehavior(animal,world,wildlifeRandom(Math.imul(seed,0x9e3779b1)))
         animal.fox=fox
         animal.update=(dt,env,tier)=>{
-          if(tier!=='dormant')fox.update(dt,hour(),env.player)
+          if(tier==='dormant')return
+          fox.update(dt,hour(),env.player,()=>nearestVisible('rabbit',15),prey=>{
+            const remove=this.active.get(prey)
+            if(!remove)return false
+            remove()
+            this.active.delete(prey)
+            prey.rabbit!.resetAfterCapture()
+            this.absent.set(prey,this.manager.seconds+90)
+            return true
+          })
         }
       }
       if(species==='rabbit'){
@@ -256,12 +291,12 @@ export class Population {
           }
         },goal=>{
           this.grid.nearby(goal,1,neighbors)
-          return neighbors.some(other=>other!==item && other.animal.species==='rabbit' &&
+          return neighbors.some(other=>other!==item && !this.absent.has(other.animal) && other.animal.species==='rabbit' &&
             distanceSq(goal,other)<distanceSq(item,other))
         })
         animal.rabbit=rabbit
         animal.update=(dt,env,tier)=>{
-          if(tier!=='dormant')rabbit.update(dt,hour(),env.player)
+          if(tier!=='dormant')rabbit.update(dt,hour(),env.player,()=>nearestVisible('fox',9))
         }
       }
       if(species==='deer'){
@@ -312,6 +347,13 @@ export class Population {
       if (this.active.has(animal)) continue
       if (distanceSq(player,animal.position)+(player.y-animal.position.y)**2>85**2) continue
       if (this.initialized && visible(animal.position)) continue
+      if(this.absent.has(animal)){
+        if(this.manager.seconds<this.absent.get(animal)! || distanceSq(player,animal.position)<spawnBuffer**2)continue
+        const local:typeof this.nearby=[]
+        this.grid.nearby(animal.position,2,local)
+        if(local.some(o=>o.animal!==animal && !this.absent.has(o.animal)))continue
+        this.absent.delete(animal)
+      }
       this.active.set(animal,this.manager.register(animal.trout??animal.duck??animal.gull??animal.robin??animal))
     }
     this.initialized=true
@@ -321,6 +363,7 @@ export class Population {
     this.disposed=true
     for (const remove of this.active.values()) remove()
     this.active.clear()
+    this.absent.clear()
     for (const animal of this.residents) {
       animal.trout?.motion.dispose()
       delete animal.trout

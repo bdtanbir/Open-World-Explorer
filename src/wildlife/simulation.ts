@@ -27,6 +27,8 @@ export class WildlifeSimulation<T extends Actor=Animal> {
     this.environment = {player,sample,random:wildlifeRandom(seed)}
   }
 
+  get seconds(){return this.ticks/hz}
+
   register(animal:T) {
     if (this.disposed) throw new Error('Wildlife simulation disposed')
     if (!animal.id.startsWith(animal.species+':') || this.entries.has(animal.id)) {

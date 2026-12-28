@@ -40,13 +40,13 @@ export function foxGroup(asset:FoxAsset,population:Population,scene:Object3D,hei
         const interval=d>40 ? .1 : d>20 ? .04 : 0
         if(entry.elapsed<interval)continue
         model.detail(d)
-        model.animator.update(p,height,entry.elapsed,animal.fox!.state,animal.fox!.look)
+        model.animator.update(p,height,entry.elapsed,animal.fox!.state,animal.fox!.look,animal.fox!.pouncePhase)
         entry.elapsed=0
       }
     },
     diagnostics(){
       return models.filter(e=>e.model.root.visible).map(({animal:a,model})=>({
-        id:a.id,...a.motion!.pose,state:a.fox!.state,phase:model.animator.phase,
+        id:a.id,...a.motion!.pose,state:a.fox!.state,prey:a.fox!.prey?.id,phase:model.animator.phase,
         awareness:a.fox!.awareness,fatigue:a.fox!.fatigue,
         gait:a.motion!.pose.speed<.05?'still':a.motion!.pose.speed>3?'sprint':
           a.fox!.state==='stalk'?'stalk':a.motion!.pose.speed>1.45?'trot':'walk'

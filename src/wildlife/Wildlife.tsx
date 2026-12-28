@@ -157,7 +157,7 @@ export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
     new GLTFLoader().load('/assets/wildlife/rabbit.glb',gltf=>{
       const asset=new RabbitAsset(gltf.scene)
       if(disposed) asset.dispose()
-      else rabbits=rabbitGroup(asset,population,scene)
+      else rabbits=rabbitGroup(asset,population,scene,height)
     })
     let herd:ReturnType<typeof deerHerd> | undefined
     new GLTFLoader().load('/assets/wildlife/roe.glb',gltf=>{

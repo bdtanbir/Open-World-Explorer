@@ -12,9 +12,10 @@ export class RabbitAsset extends WildlifeAsset {
   }
 }
 
-export function rabbitGroup(asset:RabbitAsset,population:Population,scene:Object3D){
+export function rabbitGroup(asset:RabbitAsset,population:Population,scene:Object3D,height:(x:number,z:number)=>number){
   const group=new Group()
   scene.add(group)
+  const foxes=population.residents.filter(a=>a.fox)
   const models=population.residents.filter(a=>a.rabbit).map((animal,i)=>{
     const model=asset.create(i)
     group.add(model.root)
@@ -26,7 +27,17 @@ export function rabbitGroup(asset:RabbitAsset,population:Population,scene:Object
         const {animal,model}=entry
         const m=animal.motion!,p=m.pose
         const d=Math.hypot(player.x-p.x,player.y-p.y,player.z-p.z)
-        model.root.visible=population.isActive(animal)&&d<65
+        const active=population.isActive(animal)
+        const feeding=!active && foxes.find(a=>a.fox?.meal===animal && population.isActive(a))
+        if(feeding){
+          const f=feeding.motion!.pose
+          const x=f.x+.38*Math.sin(f.heading),z=f.z+.38*Math.cos(f.heading)
+          model.root.visible=d<65
+          model.root.position.set(x,height(x,z)+.074,z)
+          model.root.rotation.set(0,f.heading+.85,Math.PI/2,'YXZ')
+          continue
+        }
+        model.root.visible=active&&d<65
         if(!model.root.visible) continue
         entry.elapsed+=dt
         const interval=d>40 ? .1 : d>20 ? .04 : 0
@@ -37,7 +48,7 @@ export function rabbitGroup(asset:RabbitAsset,population:Population,scene:Object
       }
     },
     diagnostics(){
-      return models.filter(e=>e.model.root.visible).map(({animal:a})=>({
+      return models.filter(e=>e.model.root.visible && population.isActive(e.animal)).map(({animal:a})=>({
         id:a.id,...a.motion!.pose,state:a.rabbit!.state,phase:a.motion!.hop!.phase
       }))
     },

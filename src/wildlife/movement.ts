@@ -55,7 +55,7 @@ export class GroundMotion {
   protected get groundDistance() { return this.travelled }
   face(yaw:number) { this.desired=yaw }
 
-  constructor(animal:Individual,species:GroundSpecies,private world:GroundWorld,
+  constructor(private animal:Individual,species:GroundSpecies,private world:GroundWorld,
               private random:()=>number,private occupied:(x:number,z:number,r:number)=>boolean,
               private moved:()=>void) {
     if(species==='rabbit')this.hop=new RabbitHop()
@@ -123,6 +123,10 @@ export class GroundMotion {
     }
     this.escapeSpeed=speed
     this.desired=yaw
+  }
+
+  landPounce(){
+    this.speed=0
   }
 
   resume() {
@@ -208,10 +212,13 @@ export class GroundMotion {
   steer() {
     if(this.hop)return
     if(this.reacting){
-      if(!this.escapeSpeed) return
+      if(!this.escapeSpeed || this.animal.fox?.state==='pounce') return
       // Probe to at least braking distance. Prefer a clear lateral exit
       // over turning back toward the disturbance.
-      const ahead=1.1+this.speed*this.speed/(2*escapeAcceleration)
+      // Stop the steering probe before prey. Actual steps still enforce separation.
+      const prey=this.animal.fox?.prey
+      const ahead=Math.min(1.1+this.speed*this.speed/(2*escapeAcceleration),
+        prey?Math.max(.05,distance(this.position,prey.position)-.85):Infinity)
       for(const angle of angles){
         const yaw=this.spaced(this.desired)+angle*this.side
         if(!this.clear(yaw,ahead)) continue

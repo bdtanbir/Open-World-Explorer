@@ -6,7 +6,7 @@ import { preferences } from './species'
 import type { PlayerSnapshot } from './types'
 
 export type FoxState='idle'|'patrol'|'investigate'|'stalk'|'observe'|'rest'|'sleep'|
-  'alert'|'withdraw'|'flee'|'hide'|'recover'|'returnHome'
+  'chase'|'pounce'|'feed'|'alert'|'withdraw'|'flee'|'hide'|'recover'|'returnHome'
 
 const clamp=(v:number)=>Math.max(0,Math.min(1,v))
 
@@ -15,6 +15,11 @@ export class FoxBehavior {
   awareness=0
   fatigue:number
   look=0
+  prey?:Individual
+  meal?:Individual
+  get pouncePhase(){return this.state==='pounce'?clamp(1-this.remaining/.3):0}
+  private cooldown=0
+  private huntTime=0
   private remaining:number
   private check=0
   private pressure=0
@@ -122,7 +127,50 @@ export class FoxBehavior {
     if(this.pressure>0)Object.assign(this.source,q)
   }
 
-  update(dt:number,hour:number,player:PlayerSnapshot){
+  private hunt(dt:number,find:()=>Individual|undefined,capture:(rabbit:Individual)=>boolean){
+    const {position:p,home}=this.animal
+    const rabbit=find()
+    if(!this.prey){
+      if(!rabbit || distanceSq(home,rabbit.position)>home.radius**2)return false
+      this.prey=rabbit
+      this.huntTime=0
+      this.state='stalk'
+    }
+    this.huntTime+=dt
+    if(rabbit!==this.prey || this.huntTime>16 || distanceSq(home,rabbit.position)>home.radius**2){
+      this.prey=undefined
+      this.cooldown=9
+      this.pause('observe',2)
+      return true
+    }
+    const q=rabbit.position
+    const d=Math.hypot(q.x-p.x,q.z-p.z,q.y-p.y)
+    const yaw=Math.atan2(q.x-p.x,q.z-p.z)
+    const facing=Math.cos(yaw-this.motion.yaw)>.82
+    if(this.state==='pounce'){
+      if(this.remaining<=1e-6){
+        this.motion.landPounce()
+        const caught=d<=1.18 && facing && capture(rabbit)
+        if(caught)this.meal=rabbit
+        this.prey=undefined
+        this.cooldown=caught?60:10
+        this.pause(caught?'feed':'observe',caught?5:2)
+      }
+      return true
+    }
+    if(d<2 && facing){
+      this.state='pounce'
+      this.remaining=.3
+      this.motion.respond(yaw,3)
+    }else{
+      if(d<6 || rabbit.rabbit?.state==='flee' || this.huntTime>6)this.state='chase'
+      this.motion.respond(yaw,this.state==='chase'?7.4:.85)
+    }
+    return true
+  }
+
+  update(dt:number,hour:number,player:PlayerSnapshot,find:()=>Individual|undefined,capture:(rabbit:Individual)=>boolean){
+    this.cooldown-=dt
     const m=this.motion,p=this.animal.position
     this.remaining-=dt
     this.check-=dt
@@ -140,6 +188,11 @@ export class FoxBehavior {
     this.look=this.awareness>.08 || this.state==='hide' || this.state==='recover'
       ?Math.max(-1,Math.min(1,Math.atan2(Math.sin(bearing),Math.cos(bearing)))):0
 
+    if(this.state==='feed' && (this.remaining<=0 || this.awareness>.14))this.meal=undefined
+    if(this.awareness>.14 && this.prey){
+      this.prey=undefined
+      this.cooldown=6
+    }
     const travelling=this.state==='patrol'||this.state==='stalk'||this.state==='returnHome'
     const escaping=this.state==='withdraw'||this.state==='flee'
     const arrived=this.remaining<=0 || (!this.crossing && (m.idle||m.recoveries!==this.lastRecovery))
@@ -165,6 +218,9 @@ export class FoxBehavior {
     if(this.state==='alert'){
       this.pause('recover',1.3)
       return
+    }
+    if(this.prey || (active && !resting && this.state!=='recover' && this.cooldown<=0 && this.fatigue<.88)){
+      if(this.hunt(dt,find,capture))return
     }
     if(travelling){
       if(!arrived)return

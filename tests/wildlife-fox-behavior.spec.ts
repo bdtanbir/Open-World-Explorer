@@ -112,8 +112,9 @@ test('fox can leave exposed ground when no woodland endpoint is available',()=>{
   expect(animal.position.z).toBeGreaterThan(131)
 })
 
-test('nearby Rabbit neither changes fox investigation nor receives an alarm',()=>{
+test('occluded rabbit neither changes fox investigation nor receives an alarm',()=>{
   const solo=forest(),mixed=forest(6,0,true)
+  mixed.world.visible=()=>false
   const rabbit=mixed.population.residents[1]
   for(let i=0;i<60;i++){
     solo.run(.1)
@@ -123,4 +124,46 @@ test('nearby Rabbit neither changes fox investigation nor receives an alarm',()=
     expect(['alert','freeze','flee']).not.toContain(rabbit.rabbit!.state)
   }
   expect(mixed.population.size).toBe(2)
+})
+
+test('a spotted rabbit flees a pursuit and a close player interrupts the hunt',()=>{
+  const {run,fox,population,player,animal}=forest(6,0,true)
+  const rabbit=population.residents[1]
+  expect(run(.4).states.has('stalk')).toBeTruthy()
+  expect(fox.prey).toBe(rabbit)
+  expect(run(2).states.has('chase')).toBeTruthy()
+  expect(rabbit.rabbit!.state).toBe('flee')
+  Object.assign(player.position,animal.position)
+  expect(run(.5).states.has('flee')).toBeTruthy()
+  expect(fox.prey).toBeUndefined()
+})
+
+test('cornered rabbit is captured once and replenished only out of sight',()=>{
+  const {run,world,population,refresh,player}=forest(6,0,true)
+  const sample=world.sample
+  world.sample=(x,z)=>x<33.9 || Math.abs(z-130)>.45 ? null : sample(x,z)
+  const rabbit=population.residents[1]
+  const fox=population.residents[0]
+  let launched=false
+  for(let i=0;i<240 && population.isActive(rabbit);i++){
+    run(.05)
+    if(fox.fox!.state==='pounce')launched=true
+  }
+  expect(launched).toBeTruthy()
+  expect(fox.fox!.state).toBe('feed')
+  expect(fox.fox!.meal).toBe(rabbit)
+  const landing={...fox.position}
+  run(2)
+  expect(fox.position).toEqual(landing)
+  run(4)
+  expect(fox.fox!.meal).toBeUndefined()
+  expect(population.isActive(rabbit)).toBeFalsy()
+  refresh()
+  expect(population.size).toBe(1)
+  run(92)
+  population.refresh(player.position,()=>true)
+  expect(population.size).toBe(1)
+  refresh()
+  expect(population.size).toBe(2)
+  expect(rabbit.rabbit!.state).toBe('idle')
 })

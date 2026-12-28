@@ -114,3 +114,19 @@ test('coastal fox evades a sprint and recovers after player withdrawal',async({p
   expect((await read()).distance).toBeGreaterThan(5)
   expect(errors).toEqual([])
 })
+
+test('pounce lifts the fox and lands at ground height before feeding',async()=>{
+  const asset=await load()
+  const {root,animator}=asset.create(0)
+  const p={x:0,y:4,z:0,heading:0,speed:0,pitch:0,roll:0,distance:0}
+  for(const phase of [0,.5,1]){
+    animator.update(p,()=>4,.05,'pounce',0,phase)
+    expect(root.position.y).toBeCloseTo(phase===.5?4.24:4)
+    for(const leg of animator.legs)expect(leg.contact.y-leg.lift*root.scale.x).toBeCloseTo(phase===.5?4.27:4)
+  }
+  animator.update(p,()=>4,.05,'feed')
+  expect(root.position.y).toBe(4)
+  expect(root.getObjectByName('Jaw')!.rotation.x).toBeGreaterThan(0)
+  disposeRig(root)
+  asset.dispose()
+})

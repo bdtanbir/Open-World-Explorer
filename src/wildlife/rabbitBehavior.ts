@@ -32,6 +32,14 @@ export class RabbitBehavior {
     this.course=animal.motion!.yaw
   }
 
+  resetAfterCapture(){
+    this.animal.motion!.hop!.stop()
+    this.pressure=this.check=this.still=0
+    this.alarm=false
+    this.shelter=undefined
+    this.enter('idle',1)
+  }
+
   hear(origin:Location){
     if(this.pressure===2 || this.state==='flee'||this.state==='hide')return
     Object.assign(this.source,origin)
@@ -107,7 +115,7 @@ export class RabbitBehavior {
     return false
   }
 
-  update(dt:number,hour:number,player:PlayerSnapshot){
+  update(dt:number,hour:number,player:PlayerSnapshot,predator?:()=>Individual|undefined){
     this.remaining-=dt
     this.check-=dt
     this.still=player.speed>.15 ? 0 : this.still+dt
@@ -120,6 +128,12 @@ export class RabbitBehavior {
       this.check=.15
       const last=this.pressure
       this.pressure=this.sense(player)
+      const fox=predator?.()
+      if(fox && this.pressure!==2){
+        const urgent=distanceSq(p,fox.position)<5**2 || fox.fox?.state==='chase' || fox.fox?.state==='pounce'
+        this.pressure=urgent?2:1
+        Object.assign(this.source,fox.position)
+      }
       if(this.pressure===2 && last!==2)this.warn(this.source)
     }
     if(motion!.hop!.busy)return

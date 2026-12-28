@@ -33,7 +33,7 @@ export class FoxAnimator {
     this.legs=['LF','RF','LH','RH'].map(id=>new Leg(root,id,.54,.02))
   }
 
-  update(p:GroundPose,height:Height,delta:number,state:FoxState,look=0){
+  update(p:GroundPose,height:Height,delta:number,state:FoxState,look=0,pounce=0){
     const dt=clamp(delta,0,.12),t=this.time+=dt
     const yaw=this.distance===undefined?0:p.heading-this.heading
     const travel=Math.max(0,p.distance-(this.distance??p.distance))
@@ -43,7 +43,7 @@ export class FoxAnimator {
     this.trot=damp(this.trot,smoothstep(p.speed,1.12,1.8),10,dt)
     this.run=damp(this.run,smoothstep(p.speed,2.3,4.2),9,dt)
     this.crouch=damp(this.crouch,state==='stalk'?1:0,5,dt)
-    this.sniff=damp(this.sniff,state==='investigate'?1:0,5,dt)
+    this.sniff=damp(this.sniff,state==='feed'?.82+.18*sin(6*t):state==='investigate'?1:0,5,dt)
     this.sleep=damp(this.sleep,state==='sleep'?1:0,3,dt)
     this.rest=damp(this.rest,state==='sleep'||state==='rest'?1:0,5,dt)
     this.alert=damp(this.alert,state==='alert'||state==='observe'||state==='hide'?1:0,6,dt)
@@ -54,18 +54,19 @@ export class FoxAnimator {
     const cycle=2*PI*this.phase,moving=smoothstep(p.speed,.03,.5)
     const breath=sin(2.8*t),flex=run*sin(cycle)
     const j=this.joints
-    this.root.position.set(p.x,p.y,p.z)
+    const lift=4*pounce*(1-pounce)
+    this.root.position.set(p.x,p.y+.24*lift,p.z)
     this.root.rotation.y=p.heading
     j.Pelvis.position.y=.31-.205*rest-.065*crouch-.072*sniff+
       moving*(.019*flex-.009*cos(2*cycle))-.16*Math.sin(p.pitch)
     j.Pelvis.rotation.set(-p.pitch+.1*flex,-.04*turn,p.roll-.04*turn,'YXZ')
-    j.Spine.rotation.set(-.17*flex+.12*crouch+.26*sniff-.28*(rest-sleep),.05*turn+.26*sleep,0)
+    j.Spine.rotation.set(-.17*flex+.32*lift*(2*pounce-1)+.12*crouch+.26*sniff-.28*(rest-sleep),.05*turn+.26*sleep,0)
     j.Chest.scale.x=1+.023*breath
     j.Neck.rotation.set(.02*breath+.37*crouch+.94*sniff-.22*alert+.52*sleep+.15*run,
       .42*this.look+.11*turn+1.32*sleep,0,'YXZ')
     j.Head.rotation.set(-.13*crouch-.24*sniff+.055*sin(t*9)*sniff+.04*sin(t*2)+.1*alert,
       .46*this.look+.17*sin(t*1.4)*(1-crouch)+.58*sleep,.05*sin(t))
-    j.Jaw.rotation.x=.07*run+.02*sniff
+    j.Jaw.rotation.x=.07*run+.02*sniff+(state==='feed'?.09*(1+sin(t*12)):0)
     for(const s of [-1,1]){
       j[s<0?'LEye':'REye'].scale.y=1-.94*Math.max(sleep,Math.max(0,sin(t*1.53))**400)
       const flick=Math.max(0,sin(t*(2.7+s*.39)))**22
@@ -75,6 +76,8 @@ export class FoxAnimator {
     j.Middle.rotation.set(.08*sin(cycle)*moving+.19*rest,.16*sin(t*1.6-.6)-.85*rest,0,'YXZ')
     j.Tip.rotation.set(.1+.1*sin(t*2),.17*sin(t*1.6-1.2)-.7*rest,0,'YXZ')
     this.root.updateMatrixWorld(true)
-    for(const leg of this.legs)leg.solve(p,height,this.phase,dt,stride,trot,run,turn,rest,0)
+    // Carry the paws through the jump instead of stretching them to terrain.
+    const pawHeight:Height=lift ? (x,z)=>height(x,z)+.27*lift : height
+    for(const leg of this.legs)leg.solve(p,pawHeight,this.phase,dt,stride,trot,run,turn,rest,.65*lift)
   }
 }
