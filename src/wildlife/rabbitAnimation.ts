@@ -32,9 +32,17 @@ export class RabbitAnimator {
     }))
   }
 
+  place(p:GroundPose,phase:number){
+    const air=Math.max(0,Math.min(1,(phase-.12)/.78))
+    const lift=4*air*(1-air)
+    this.root.position.set(p.x,p.y+lift*(.046+.024*Math.min(6,p.speed)),p.z)
+    this.root.rotation.set(-p.pitch,p.heading,p.roll,'YXZ')
+    return air
+  }
+
   update(p:GroundPose,phase:number,state:RabbitState,dt:number){
     const t=this.clock+=Math.min(.15,dt)
-    const air=Math.max(0,Math.min(1,(phase-.12)/.78))
+    const air=this.place(p,phase)
     const lift=4*air*(1-air)
     const reach=sin(air*PI*2)
     const crouch=sin(Math.min(1,Math.min(phase,1-phase)*5)*PI)**2
@@ -49,8 +57,6 @@ export class RabbitAnimator {
     const nibble=this.lower*sin(17*t)
     const wash=this.groom*sin(11*t)
     const pitch=-.21*this.lower+.74*this.sit-.16*this.tuck
-    this.root.position.set(p.x,p.y+lift*(.046+.024*Math.min(6,p.speed)),p.z)
-    this.root.rotation.set(-p.pitch,p.heading,p.roll,'YXZ')
     this.pelvis.position.y=.1-.013*crouch-.017*this.tuck+.0018*sin(t*4)
     this.pelvis.rotation.x=-.22*reach
     this.chest.position.y=.02-.038*this.lower

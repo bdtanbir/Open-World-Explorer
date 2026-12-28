@@ -27,6 +27,12 @@ export class SquirrelAnimator {
     }
   }
 
+  place(m:SquirrelMotion){
+    const p=m.pose
+    this.root.position.set(p.x,p.y,p.z)
+    this.root.quaternion.copy(m.rotation)
+  }
+
   update(m:SquirrelMotion,elapsed:number){
     const dt=Math.min(.12,elapsed),t=this.clock+=dt
     const p=m.pose,state=m.state,j=this.bones
@@ -46,8 +52,7 @@ export class SquirrelAnimator {
     const stride=(.27+.18*bound+.07*cling)*this.root.scale.x
     this.phase=(this.phase+travel/stride)%1
     const a=2*PI*this.phase,wave=sin(a),breath=sin(t*4),wash=sin(t*12)*groom
-    this.root.position.set(p.x,p.y,p.z)
-    this.root.quaternion.copy(m.rotation)
+    this.place(m)
     j.Hip.position.y=.07-.018*sit-.018*rest+.004*wave*moving
     j.Hip.rotation.x=-.28*sit+.08*wave*moving
     j.Chest.rotation.set(-.66*sit+.32*sniff+.2*rest-.19*wave*moving,.04*sin(t*2),0)

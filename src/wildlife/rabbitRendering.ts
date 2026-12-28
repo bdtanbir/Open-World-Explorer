@@ -6,7 +6,7 @@ import type { Point } from './types'
 
 export class RabbitAsset extends WildlifeAsset {
   create(index:number){
-    const {root,variation,detail}=this.instance(index,10,12,.52)
+    const {root,variation,detail}=this.instance(index,10,12,.52,1)
     root.scale.setScalar(.94+.12*variation)
     return {root,detail,animator:new RabbitAnimator(root,variation)}
   }
@@ -18,6 +18,7 @@ export function rabbitGroup(asset:RabbitAsset,population:Population,scene:Object
   const foxes=population.residents.filter(a=>a.fox)
   const models=population.residents.filter(a=>a.rabbit).map((animal,i)=>{
     const model=asset.create(i)
+    model.root.visible=false
     group.add(model.root)
     return {animal,model,elapsed:0}
   })
@@ -37,11 +38,15 @@ export function rabbitGroup(asset:RabbitAsset,population:Population,scene:Object
           model.root.rotation.set(0,f.heading+.85,Math.PI/2,'YXZ')
           continue
         }
+        const wasVisible=model.root.visible
         model.root.visible=active&&d<65
         if(!model.root.visible) continue
         entry.elapsed+=dt
         const interval=d>40 ? .1 : d>20 ? .04 : 0
-        if(entry.elapsed<interval)continue
+        if(wasVisible && entry.elapsed<interval){
+          model.animator.place(p,m.hop!.phase)
+          continue
+        }
         model.detail(d)
         model.animator.update(p,m.hop!.phase,animal.rabbit!.state,entry.elapsed)
         entry.elapsed=0

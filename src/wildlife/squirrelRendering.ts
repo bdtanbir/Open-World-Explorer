@@ -33,11 +33,15 @@ export function squirrelGroup(asset:SquirrelAsset,population:Population,scene:Ob
         const {animal,model}=entry
         const m=animal.squirrel!,p=m.pose
         const d=Math.hypot(player.x-p.x,player.y-p.y,player.z-p.z)
+        const wasVisible=model.root.visible
         model.root.visible=population.isActive(animal)&&d<46
         if(!model.root.visible) continue
         entry.elapsed+=dt
         const interval=d>26 ? .1 : d>14 ? .04 : 0
-        if(entry.elapsed<interval)continue
+        if(wasVisible && entry.elapsed<interval){
+          model.animator.place(m)
+          continue
+        }
         model.detail(d)
         model.animator.update(m,entry.elapsed)
         entry.elapsed=0

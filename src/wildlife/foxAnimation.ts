@@ -33,6 +33,12 @@ export class FoxAnimator {
     this.legs=['LF','RF','LH','RH'].map(id=>new Leg(root,id,.54,.02))
   }
 
+  place(p:GroundPose,pounce:number){
+    const lift=4*pounce*(1-pounce)
+    this.root.position.set(p.x,p.y+.24*lift,p.z)
+    this.root.rotation.y=p.heading
+  }
+
   update(p:GroundPose,height:Height,delta:number,state:FoxState,look=0,pounce=0){
     const dt=clamp(delta,0,.12),t=this.time+=dt
     const yaw=this.distance===undefined?0:p.heading-this.heading
@@ -55,8 +61,7 @@ export class FoxAnimator {
     const breath=sin(2.8*t),flex=run*sin(cycle)
     const j=this.joints
     const lift=4*pounce*(1-pounce)
-    this.root.position.set(p.x,p.y+.24*lift,p.z)
-    this.root.rotation.y=p.heading
+    this.place(p,pounce)
     j.Pelvis.position.y=.31-.205*rest-.065*crouch-.072*sniff+
       moving*(.019*flex-.009*cos(2*cycle))-.16*Math.sin(p.pitch)
     j.Pelvis.rotation.set(-p.pitch+.1*flex,-.04*turn,p.roll-.04*turn,'YXZ')

@@ -74,15 +74,18 @@ export class FlightVisual {
   private align=new Quaternion()
   private detailed=true
   constructor(readonly root:Object3D,private animator:FlightAnimator,private detail?:(near:boolean)=>void){}
+  place(p:FlightPose){
+    this.root.position.copy(p.position)
+    this.root.rotation.set(-p.pitch,p.yaw,p.bank,'YXZ')
+    this.root.quaternion.premultiply(this.align.setFromUnitVectors(up,p.normal))
+  }
   update(p:FlightPose,dt:number,tier:Tier,distance:number,branch:boolean,visible=true){
     this.root.visible=visible && tier!=='dormant' && (!branch || distance<27)
     if(!this.root.visible)return
     const near=distance<(this.detailed?18:15)
     if(near!==this.detailed)this.detail?.(near)
     this.detailed=near
-    this.root.position.copy(p.position)
-    this.root.rotation.set(-p.pitch,p.yaw,p.bank,'YXZ')
-    this.root.quaternion.premultiply(this.align.setFromUnitVectors(up,p.normal))
+    this.place(p)
     this.animator.update(p,dt,tier)
   }
 }

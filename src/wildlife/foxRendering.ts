@@ -34,11 +34,15 @@ export function foxGroup(asset:FoxAsset,population:Population,scene:Object3D,hei
         const {animal,model}=entry
         const m=animal.motion!,p=m.pose
         const d=Math.hypot(player.x-p.x,player.y-p.y,player.z-p.z)
+        const wasVisible=model.root.visible
         model.root.visible=population.isActive(animal)&&d<75
         if(!model.root.visible) continue
         entry.elapsed+=dt
         const interval=d>40 ? .1 : d>20 ? .04 : 0
-        if(entry.elapsed<interval)continue
+        if(wasVisible && entry.elapsed<interval){
+          model.animator.place(p,animal.fox!.pouncePhase)
+          continue
+        }
         model.detail(d)
         model.animator.update(p,height,entry.elapsed,animal.fox!.state,animal.fox!.look,animal.fox!.pouncePhase)
         entry.elapsed=0

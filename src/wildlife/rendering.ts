@@ -63,7 +63,7 @@ export class WildlifeAsset {
     }
   }
 
-  protected instance(index:number,near:number,shadow:number,radius:number) {
+  protected instance(index:number,near:number,shadow:number,radius:number,margin=0) {
     const root=clone(this.source)
     const meshes=skins(root)
     const variation=(.37+index*.618034)%1
@@ -73,9 +73,11 @@ export class WildlifeAsset {
       mesh.receiveShadow=true
       if(mesh.name.endsWith('Fur')) mesh.material=this.coats[index%this.coats.length]
     }
+    let detailed=true
     function detail(distance:number) {
+      detailed=distance<near+(detailed?margin:-margin)
       for(const mesh of meshes){
-        mesh.visible=mesh.name.startsWith('Near')===(distance<near)
+        mesh.visible=mesh.name.startsWith('Near')===detailed
         mesh.castShadow=distance<shadow
       }
     }
@@ -95,7 +97,7 @@ export class WildlifeAsset {
 
 export class DeerAsset extends WildlifeAsset {
   create(index:number){
-    const {root,variation,detail}=this.instance(index,22,17,1.2)
+    const {root,variation,detail}=this.instance(index,22,17,1.2,1)
     const buck=index%2===0
     root.scale.setScalar((buck?1.015:.958)+.045*(variation-.5))
     root.getObjectByName('Crown')!.scale.setScalar(buck?.84+variation*.25:.0001)

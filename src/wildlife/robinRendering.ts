@@ -41,12 +41,25 @@ export class RobinAnimator {
     this.visual=new FlightVisual(root,animator)
   }
 
+  private alignFeet(bird:RobinBehavior){
+    const p=bird.pose
+    const contact=bird.contact
+    if(contact?.branch){
+      const proximity=MathUtils.clamp(1-(p.position.distanceTo(contact.point)-.052)/.14,0,1)
+      this.root.position.addScaledVector(contact.normal,-proximity*bird.inset)
+    }
+  }
+
   update(bird:RobinBehavior,dt:number,distance:number){
     this.elapsed+=dt
     const p=bird.pose
     const airborne=!['perched','grounded'].includes(p.state)
     const interval=distance<10?0:distance<20?(airborne?.025:.045):.085
-    if(this.elapsed<interval && this.root.visible)return
+    if(this.elapsed<interval && this.root.visible){
+      this.visual.place(p)
+      this.alignFeet(bird)
+      return
+    }
     dt=Math.min(this.elapsed,.12)
     this.elapsed=0
     this.time+=dt
@@ -57,11 +70,7 @@ export class RobinAnimator {
     this.near=near
     this.visual.update(p,dt,'near',distance,bird.perched)
     if(!this.root.visible)return
-    const contact=bird.contact
-    if(contact?.branch){
-      const proximity=MathUtils.clamp(1-(p.position.distanceTo(contact.point)-.052)/.14,0,1)
-      this.root.position.addScaledVector(contact.normal,-proximity*bird.inset)
-    }
+    this.alignFeet(bird)
     const t=this.time,j=this.joints,still=1-p.spread
     this.song=damp(this.song,bird.singing?1:0,9,dt)
     this.alert=damp(this.alert,bird.activity==='alert'?1:0,10,dt)

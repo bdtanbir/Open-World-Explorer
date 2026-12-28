@@ -260,3 +260,22 @@ test('coastal Robin sings on a branch and escapes a sprinting player in Chrome',
   },{timeout:12000}).toBeTruthy()
   expect(errors).toEqual([])
 })
+
+test('distant robin follows flight between joint samples without accumulating head rotations',async()=>{
+  const {bird,population,until,run}=setup()
+  until('takeoff')
+  const asset=await load()
+  const {root,animator}=asset.create(0)
+  animator.update(bird,.1,22)
+  const head=root.getObjectByName('Head')!
+  const rotation=head.quaternion.clone()
+  const start=root.position.clone()
+  run(2)
+  expect(start.distanceTo(bird.pose.position)).toBeGreaterThan(0)
+  animator.update(bird,1/60,22)
+  expect(root.position.distanceTo(bird.pose.position)).toBeLessThan(1e-6)
+  expect(head.quaternion.equals(rotation)).toBe(true)
+  disposeRig(root)
+  asset.dispose()
+  population.dispose()
+})
