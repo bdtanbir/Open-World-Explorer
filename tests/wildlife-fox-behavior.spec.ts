@@ -138,10 +138,16 @@ test('a spotted rabbit flees a pursuit and a close player interrupts the hunt',(
   expect(fox.prey).toBeUndefined()
 })
 
-test('cornered rabbit is captured once and replenished only out of sight',()=>{
-  const {run,world,population,refresh,player}=forest(6,0,true)
+function corneredRabbit(){
+  const scene=forest(6,0,true)
+  const {world}=scene
   const sample=world.sample
   world.sample=(x,z)=>x<33.9 || Math.abs(z-130)>.45 ? null : sample(x,z)
+  return scene
+}
+
+test('cornered rabbit is captured once and replenished only out of sight',()=>{
+  const {run,population,refresh,player}=corneredRabbit()
   const rabbit=population.residents[1]
   const fox=population.residents[0]
   let launched=false
@@ -167,3 +173,16 @@ test('cornered rabbit is captured once and replenished only out of sight',()=>{
   expect(population.size).toBe(2)
   expect(rabbit.rabbit!.state).toBe('idle')
 })
+
+for(const changeTier of [false,true]){
+  test(`far pounce lands after six steps ${changeTier?'across tiers':'at distance'}`,()=>{
+    const {fox,run,player}=corneredRabbit()
+    for(let i=0;i<240 && fox.state!=='pounce';i++)run(.05)
+    expect(fox.state).toBe('pounce')
+    run(.15)
+    expect(fox.pouncePhase).toBeCloseTo(.5)
+    if(changeTier)player.position.z=100
+    run(.15)
+    expect(fox.state).toBe('feed')
+  })
+}

@@ -125,6 +125,9 @@ export class GroundMotion {
     this.desired=yaw
   }
 
+  // Landing and capture share the 300 ms animation, shorter than a far decision.
+  get requiresFixedUpdate(){return this.animal.fox?.state==='pounce'}
+
   landPounce(){
     this.speed=0
   }

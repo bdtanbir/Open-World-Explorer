@@ -57,7 +57,8 @@ export class WildlifeSimulation<T extends Actor=Animal> {
         const p = animal.position
         const d = (p.x-player.x)**2 + (p.y-player.y)**2 + (p.z-player.z)**2
         entry.tier = d<=20**2 ? 'near' : d<=45**2 ? 'mid' : d<=85**2 ? 'far' : 'dormant'
-        const interval = intervals[entry.tier]
+        const interval = entry.tier!=='dormant' && animal.motion?.requiresFixedUpdate
+          ? 1 : intervals[entry.tier]
         // Never replay accumulated dormant time at a higher detail level.
         if (++entry.elapsed >= interval) {
           entry.elapsed = 0
