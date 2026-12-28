@@ -73,7 +73,7 @@ export class Foley {
         if(islandMode){
           this.ambience=new Soundscape(ctx,this.master)
           ctx.onstatechange=()=>useMix.setState({enabled:ctx.state==='running'})
-          useMix.setState({enabled:ctx.state==='running'})
+          useMix.setState({enabled:ctx.state==='running',wildlife:this.ambience.wildlife})
         }
       }
       if(this.context.state==='suspended')void this.context.resume()
@@ -103,7 +103,7 @@ export class Foley {
         void this.context.close()
         this.context=undefined
       }
-      useMix.setState({enabled:false})
+      useMix.setState({enabled:false,wildlife:undefined})
     }
   }
 

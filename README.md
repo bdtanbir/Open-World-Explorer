@@ -121,9 +121,12 @@ clips. The runtime blends them with procedural gait, terrain-aware leg IK,
 facial expressions and swimming kicks. A standalone GLB viewer will only
 play the embedded portion of the motion. To see the full result use the game.
 
-The first key or pointer press unlocks Web Audio. All sounds are original
-procedural synthesis in `src/player/foley.ts`, with no samples, downloads,
-third-party audio licenses, royalties or attribution requirements.
+The first key or pointer press unlocks Web Audio. Player movement and
+interaction sounds are synthesized in `src/player/foley.ts`. The island
+soundscape loads eight [CC0 field recordings](public/audio/CREDITS.md)
+as needed. Forest birds and night crickets are habitat loops controlled
+by Ambience. They do not track individual animals.
+
 The terrain shader blends layers per pixel. Footstep selection approximates
 the dominant layer at each foot using collider hits, slope, elevation, trail
 and woodland coverage. The movement course uses the stone sound.
@@ -133,6 +136,20 @@ On the development server use `/?model=front`, `/?model=side`,
 Run `npx playwright test tests/character.spec.ts` to check geometry,
 skinning, sound transitions and resting on slopes and to capture studio and
 island screenshots.
+
+### Wildlife audio foundation (11.20-A)
+
+After unlock, `useMix.getState().wildlife?.play(animal, manager, buffer, range, level)`
+accepts a resident, its simulation, a decoded one-shot AudioBuffer, an audible
+range in metres (greater than one), and an optional gain above 0 and at most 1.
+Reuse the same resident and buffer across calls. Playback follows the resident
+relative to the player and camera yaw. It uses the existing effects path,
+cave reflections and Master volume. No extra audio context is created.
+
+A rejected call returns false without queuing a later sound. One voice can
+play per resident, and leaving range or going dormant releases it on the next
+soundscape update. This stage provides playback only. Species-specific
+recordings and behaviour triggers are deferred.
 
 ### Stage 8.2 limitations for future refinement
 

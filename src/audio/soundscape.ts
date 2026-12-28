@@ -1,12 +1,13 @@
 import {MathUtils,type Vector3} from 'three'
 import {coast,waterways,woodland} from '../island/terrain'
 import {sites} from '../landmarks/sites'
+import {WildlifeAudio,positionSound} from './wildlife'
 import {useMix} from './mix'
 
 const falls=sites.find(s=>s.id==='falls')!
 const cave=sites.find(s=>s.id==='grotto')!
 const {smoothstep}=MathUtils
-const {sin,cos,hypot}=Math
+const {sin,hypot}=Math
 
 export function landscapeMix({x,y,z}:Vector3,minute:number,t:number){
   const inside=1-smoothstep(hypot((x-cave.x)*1.6,z-cave.z+1),2,8)
@@ -45,6 +46,7 @@ export class Soundscape {
   private layers=new Map<Track,Layer>()
   readonly effects:GainNode
   readonly gait:GainNode
+  readonly wildlife:WildlifeAudio
   private reflections:GainNode
   private bus:GainNode
   private next=0
@@ -53,6 +55,7 @@ export class Soundscape {
   constructor(private ctx:AudioContext,master:GainNode){
     this.effects=ctx.createGain()
     this.effects.connect(master)
+    this.wildlife=new WildlifeAudio(ctx,this.effects)
     this.gait=ctx.createGain()
     this.gait.gain.value=.39
     const gear=ctx.createBiquadFilter()
@@ -104,6 +107,7 @@ export class Soundscape {
     const ctx=this.ctx,t=ctx.currentTime
     if(t<this.next || ctx.state!=='running')return
     this.next=t+.09
+    this.wildlife.update(pos,yaw)
     const mix=landscapeMix(pos,minute,t)
     this.reflections.gain.setTargetAtTime(mix['cave-echo']*.48,t,.2)
     for(const key of Object.keys(mix) as Track[]){
@@ -135,10 +139,8 @@ export class Soundscape {
         // The negative bank-distance gradient points to the nearest channel.
         const dx=key==='waterfall'?falls.x-x:waterways(x-1,z)-waterways(x+1,z)
         const dz=key==='waterfall'?falls.z-z:waterways(x,z-1)-waterways(x,z+1)
-        const pan=layer.pan
-        pan.positionX.setTargetAtTime(dx*cos(yaw)-dz*sin(yaw),t,.16)
-        pan.positionZ.setTargetAtTime(dx*sin(yaw)+dz*cos(yaw),t,.16)
-        pan.positionY.value=key==='waterfall'?3:-1.6
+        positionSound(layer.pan,dx,dz,yaw,t,.16)
+        layer.pan.positionY.value=key==='waterfall'?3:-1.6
       }
       layer.level=level
       if(layer.source)layer.gain.gain.setTargetAtTime(level,t,.42)
@@ -151,6 +153,7 @@ export class Soundscape {
     layer.gain.disconnect()
   }
   dispose(){
+    this.wildlife.dispose()
     this.abort.abort()
     this.unsubscribe()
     for(const layer of this.layers.values())this.release(layer)
