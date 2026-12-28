@@ -1,3 +1,4 @@
+import type {GroundSounds} from '../audio/ground'
 import type { Height } from './animation'
 import { Group, type Object3D } from 'three'
 import { FoxAnimator } from './foxAnimation'
@@ -29,7 +30,7 @@ export function foxGroup(asset:FoxAsset,population:Population,scene:Object3D,hei
     return {animal,model,elapsed:0}
   })
   return {
-    update(dt:number,player:Point){
+    update(dt:number,player:Point,sounds?:GroundSounds){
       for(const entry of models){
         const {animal,model}=entry
         const m=animal.motion!,p=m.pose
@@ -46,6 +47,7 @@ export function foxGroup(asset:FoxAsset,population:Population,scene:Object3D,hei
         model.detail(d)
         model.animator.update(p,height,entry.elapsed,animal.fox!.state,animal.fox!.look,animal.fox!.pouncePhase)
         entry.elapsed=0
+        if(sounds && p.speed>.06 && model.animator.legs.some(leg=>leg.landed))sounds.step(animal)
       }
     },
     diagnostics(){

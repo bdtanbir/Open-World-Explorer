@@ -28,6 +28,12 @@ export class WildlifeAudio {
 
   constructor(private ctx:AudioContext,private output:GainNode){}
 
+  async load(url:string,signal:AbortSignal){
+    const response=await fetch(url,{signal})
+    if(!response.ok)throw Error(response.statusText)
+    return this.ctx.decodeAudioData(await response.arrayBuffer())
+  }
+
   private audible(animal:Emitter,activity:Activity,range:number){
     const p=this.listener,q=animal.position
     return p && activity.isAwake(animal.id) && Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)<range

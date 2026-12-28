@@ -1,3 +1,4 @@
+import type {GroundSounds} from '../audio/ground'
 import { Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial,
   Object3D, RepeatWrapping, SkinnedMesh, Sphere, Vector3 } from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
@@ -114,7 +115,7 @@ export function deerHerd(asset:DeerAsset,population:Population,scene:Object3D,he
     return {animal,model}
   })
   return {
-    update(dt:number,player:{x:number,y:number,z:number}){
+    update(dt:number,player:{x:number,y:number,z:number},sounds?:GroundSounds){
       for(const {animal,model} of herd){
         const pose=animal.motion!.pose
         const d=Math.hypot(player.x-pose.x,player.y-pose.y,player.z-pose.z)
@@ -124,6 +125,7 @@ export function deerHerd(asset:DeerAsset,population:Population,scene:Object3D,he
         const state=animal.response!.state
         model.animator.update(pose,height,dt,state==='calm' ? animal.routine?.posture :
           state==='alert' || state==='retreat' ? 'alert' : 'stand',animal.response!.look)
+        if(sounds && pose.speed>.06 && model.animator.legs.some(leg=>leg.landed))sounds.step(animal)
       }
     },
     diagnostics(){

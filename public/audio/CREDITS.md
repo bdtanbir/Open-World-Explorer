@@ -12,3 +12,13 @@ These [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) Freesound re
 | river-babbling.mp3 | [borralbi, Murmuring stream](https://freesound.org/s/337614/) |
 | waterfall.mp3 | [dikolson, Þingvellir waterfall](https://freesound.org/s/130231/) |
 | cave-echo.mp3 | [Sclolex, Water dripping in cave](https://freesound.org/s/177958/) |
+
+## Ground animal calls (11.20-B)
+
+The four mono WAV clips in `wildlife/` are original sound effects generated
+with OpenAI Sound for this project. The edits trim silence, filter rumble,
+adjust gain and fade the edges. These are synthetic approximations of a roe
+deer snort, fox bark, rabbit grunt and squirrel chatter. The CC0 field
+recording credits above apply only to the ambient tracks.
+
+Foot and claw impacts are synthesized in `src/audio/ground.ts`.

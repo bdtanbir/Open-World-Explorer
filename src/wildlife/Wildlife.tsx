@@ -1,3 +1,5 @@
+import {GroundSounds} from '../audio/ground'
+import {useMix} from '../audio/mix'
 import { Dragonflies } from './dragonflies'
 import { dragonflyGroup } from './dragonflyRendering'
 import { Butterflies } from './butterflies'
@@ -170,6 +172,7 @@ export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
         if (!disposed) overlay=createOverlay(canvas,population,sample)
       })
     }
+    let groundSounds:GroundSounds|undefined
     frame.current=({camera},dt)=>{
       elapsed+=dt
       if (elapsed>=.25) {
@@ -190,6 +193,12 @@ export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
       }
       manager.advance(dt)
       manager.updateVisuals()
+      const audio=useMix.getState().wildlife
+      if(groundSounds?.audio!==audio){
+        groundSounds?.dispose()
+        groundSounds=audio?new GroundSounds(audio,manager,population.residents):undefined
+      }
+      groundSounds?.update()
       if(follow){
         const {center,activity,splashes,pitch}=follow
         const {x,y,z}=center,w=water(x,z)!
@@ -234,10 +243,10 @@ export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
       robins?.update(dt,camera.position)
       gulls?.update(dt,camera.position)
       ducks?.update(dt,camera.position)
-      squirrels?.update(dt,player.position)
-      foxes?.update(dt,player.position)
+      squirrels?.update(dt,player.position,groundSounds)
+      foxes?.update(dt,player.position,groundSounds)
       rabbits?.update(dt,player.position)
-      herd?.update(dt,player.position)
+      herd?.update(dt,player.position,groundSounds)
       aquatic?.update(dt)
       studio?.update(dt,camera)
       overlay?.draw(camera,player.position)
@@ -264,6 +273,7 @@ export function Wildlife({plants,wind,water,wakes,height,solids,player}:Props) {
       foxes?.dispose()
       rabbits?.dispose()
       herd?.dispose()
+      groundSounds?.dispose()
       population.dispose()
       manager.dispose()
       if (import.meta.env.DEV) {

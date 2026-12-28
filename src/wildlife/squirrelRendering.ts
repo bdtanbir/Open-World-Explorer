@@ -1,3 +1,4 @@
+import type {GroundSounds} from '../audio/ground'
 import { Group, type Object3D } from 'three'
 import { SquirrelAnimator } from './squirrelAnimation'
 import { WildlifeAsset,disposeRig } from './rendering'
@@ -28,7 +29,7 @@ export function squirrelGroup(asset:SquirrelAsset,population:Population,scene:Ob
     return {animal,model,elapsed:0}
   })
   return {
-    update(dt:number,player:Point){
+    update(dt:number,player:Point,sounds?:GroundSounds){
       for(const entry of models){
         const {animal,model}=entry
         const m=animal.squirrel!,p=m.pose
@@ -43,7 +44,9 @@ export function squirrelGroup(asset:SquirrelAsset,population:Population,scene:Ob
           continue
         }
         model.detail(d)
+        const phase=model.animator.phase
         model.animator.update(m,entry.elapsed)
+        if(wasVisible && model.animator.phase<phase && p.speed>.04 && m.state!=='mount' && m.state!=='land')sounds?.step(animal)
         entry.elapsed=0
       }
     },

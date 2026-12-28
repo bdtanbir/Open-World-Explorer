@@ -148,8 +148,23 @@ cave reflections and Master volume. No extra audio context is created.
 
 A rejected call returns false without queuing a later sound. One voice can
 play per resident, and leaving range or going dormant releases it on the next
-soundscape update. This stage provides playback only. Species-specific
-recordings and behaviour triggers are deferred.
+soundscape update.
+
+### Ground animal audio (11.20-B)
+
+After sound unlock, the island loads four short [ground calls](public/audio/CREDITS.md).
+Deer snort on alarm, foxes bark on player alert or escape, rabbits grunt
+when they flee, and squirrels chatter when threatened. These cues respond
+to existing state changes. A short species cooldown suppresses group echoes,
+and the same resident waits eight seconds before calling again.
+
+Hoof and paw contacts follow the deer and fox leg animations. Rabbit bounds
+and fox pounces trigger landing impacts. Squirrel strides use a sharper
+scratch while climbing. Like other foreground effects, these sounds follow
+Master volume. The Ambience slider controls the background recordings.
+
+Run `npx playwright test tests/audio.spec.ts tests/wildlife-audio.spec.ts tests/ground-audio.spec.ts`
+to check unlock, spatial playback, mixing and the gate rabbit encounter.
 
 ### Stage 8.2 limitations for future refinement
 

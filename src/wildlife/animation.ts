@@ -44,6 +44,7 @@ export class Leg {
   readonly front:boolean
   readonly side:number
   readonly contact=new Vector3()
+  landed=false
   lift=0
 
   constructor(private root:Object3D,id:string,private scale=1,private ankleHeight=.055){
@@ -93,6 +94,7 @@ export class Leg {
       this.progress=0
     }
     this.previousCycle=cycle
+    this.landed=false
     this.lift=0
     if (this.swinging) {
       const duration=clamp(swing*stride/Math.max(.8,p.speed+Math.abs(turn)*.26),.115,.38)
@@ -105,7 +107,10 @@ export class Leg {
         z+cos(yaw)*advance-turn*.12*fore*sin(yaw))
       this.planted.lerpVectors(this.start,this.landing,smoothstep(t,0,1))
       this.lift=sin(t*PI)*this.scale*(.06+.033*trot+.085*run)
-      if(t>=1)this.swinging=false
+      if(t>=1){
+        this.landed=true
+        this.swinging=false
+      }
     }
     this.contact.copy(this.planted)
     this.contact.y=height(this.contact.x,this.contact.z)+this.lift*size
