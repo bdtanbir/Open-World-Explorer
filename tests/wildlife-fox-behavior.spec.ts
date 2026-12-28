@@ -186,3 +186,28 @@ for(const changeTier of [false,true]){
     expect(fox.state).toBe('feed')
   })
 }
+
+test('capture cooldown survives streaming and restores the same rabbit once, away from the player',()=>{
+  const {run,population,refresh,player}=corneredRabbit()
+  const rabbit=population.residents[1]
+  const home=rabbit.home
+  for(let i=0;i<240 && population.isActive(rabbit);i++)run(.05)
+  expect(population.isActive(rabbit)).toBe(false)
+  run(80)
+  player.position.z=0
+  refresh()
+  expect(population.size).toBe(0)
+  run(9.95)
+  player.position.z=65
+  refresh()
+  expect(population.isActive(rabbit)).toBe(false)
+  run(.05)
+  population.refresh(rabbit.position,()=>false)
+  expect(population.isActive(rabbit)).toBe(false)
+  population.refresh(player.position,()=>true)
+  expect(population.isActive(rabbit)).toBe(false)
+  for(let i=0;i<20;i++)refresh()
+  expect(population.isActive(rabbit)).toBe(true)
+  expect(rabbit.home).toBe(home)
+  expect(population.size).toBe(2)
+})

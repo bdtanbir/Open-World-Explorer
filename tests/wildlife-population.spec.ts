@@ -145,3 +145,27 @@ test('rapid traversal keeps the active subset bounded without duplicating record
   expect(manager.diagnostics().count).toBe(0)
   manager.dispose()
 })
+
+test('viable eastern lake retains a flock when higher ranked waters compete for ducks',()=>{
+  const {sample}=island()
+  for(const seed of [11108,11111,11114]){
+    const ducks=distribute(sample,seed).filter(a=>a.species==='duck')
+    for(const water of ['main','river','eastern']){
+      const flock=ducks.filter(a=>basin(a.position)===water)
+      expect.soft(flock.length,seed+' '+water).toBeGreaterThanOrEqual(preferences.duck.group[0])
+      expect(flock.length).toBeLessThanOrEqual(basinLimits.duck)
+    }
+  }
+})
+
+test('last trout school uses viable space that cannot fit a separate school',()=>{
+  const {sample}=island()
+  const trout=distribute(sample,11139).filter(a=>a.species==='trout')
+  expect(trout).toHaveLength(preferences.trout.limit)
+  for(const fish of trout){
+    const {x,z}=fish.position
+    expect(affinity(preferences.trout,sample(x,z)!)).toBeGreaterThan(0)
+    expect(trout.filter(a=>basin(a.position)===basin(fish.position)).length).toBeLessThanOrEqual(basinLimits.trout)
+    expect(trout.filter(a=>a.home===fish.home).length).toBeLessThanOrEqual(preferences.trout.group[1])
+  }
+})

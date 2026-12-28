@@ -125,6 +125,10 @@ export function distribute(sample:Environment['sample'],seed:number) {
     const counts=new Map<number,number>()
     const waters=new Map<string,number>()
     const waterLimit=species==='duck' || species==='trout' ? basinLimits[species] : 0
+    // Leave room for one minimum flock per remaining basin. Retry in
+    // score order without reservations if a basin cannot support a flock.
+    const firstPass=ranked.length
+    const basins=species==='duck' ? new Set(ranked.map(({point})=>basin(point))).size : 0
     let count=0, groups=0
     for (const [rank,{point}] of ranked.entries()) {
       const {x,z,region}=point
@@ -133,13 +137,22 @@ export function distribute(sample:Environment['sample'],seed:number) {
       const local=counts.get(region)??0, total=totals.get(region)??0
       const water=waterLimit ? basin(point) : ''
       const used=waters.get(water)??0
-      const capacity=Math.min(p.limit-count,p.regional-local,regionLimit-total,max,waterLimit ? waterLimit-used : max)
+      const reserve=basins && rank<firstPass
+        ? (basins-waters.size-(used ? 0 : 1))*min : 0
+      if(p.limit-count-reserve<min){
+        ranked.push(ranked[rank])
+        continue
+      }
+      const capacity=Math.min(p.limit-count-reserve,p.regional-local,regionLimit-total,max,waterLimit ? waterLimit-used : max)
       if (capacity<min) continue
       homes.nearby(point,p.radius+maxRadius,territories)
       if (territories.some(t=>t.species===species && distanceSq(t,point)<(t.radius+p.radius)**2)) continue
       occupied.nearby(point,2,nearby)
       if (nearby.length || !fits(sample,species,point)) continue
-      const size=min+Math.floor(random()*(capacity-min+1))
+      let size=min+Math.floor(random()*(capacity-min+1))
+      // Use spare places in the last school when too few would remain
+      // for another school in this basin or on the island.
+      if(species==='trout' && Math.min(waterLimit-used,p.limit-count)-size<min)size=capacity
       const members=[point]
       if (size>1) {
         grid.nearby(point,p.radius,neighbors)
