@@ -19,6 +19,8 @@ type Emitter=Pick<Animal,'id'|'position'>
 type Activity=Pick<WildlifeSimulation,'isAwake'>
 type Voice={source:AudioBufferSourceNode,pan:PannerNode,gain:GainNode,activity:Activity,range:number}
 
+const mixScale=4
+
 // One-shot foreground sounds only. Habitat recordings remain in Soundscape.
 export class WildlifeAudio {
   private voices=new Map<Emitter,Voice>()
@@ -26,7 +28,20 @@ export class WildlifeAudio {
   private yaw=0
   private disposed=false
 
-  constructor(private ctx:AudioContext,private output:GainNode){}
+  private mix:WaveShaperNode
+
+  constructor(private ctx:AudioContext,output:GainNode){
+    // Scale the sum into the WaveShaper input domain. Keep isolated calls
+    // linear and round off coincident peaks before the shared effects bus.
+    const curve=new Float32Array(4097)
+    for(let i=0;i<curve.length;i++){
+      const x=(2*i/(curve.length-1)-1)*mixScale
+      curve[i]=Math.abs(x)<=.6?x:Math.sign(x)*(.6+.35*Math.tanh((Math.abs(x)-.6)/.35))
+    }
+    this.mix=ctx.createWaveShaper()
+    this.mix.curve=curve
+    this.mix.connect(output)
+  }
 
   async load(url:string,signal:AbortSignal){
     const response=await fetch(url,{signal})
@@ -36,7 +51,9 @@ export class WildlifeAudio {
 
   private audible(animal:Emitter,activity:Activity,range:number){
     const p=this.listener,q=animal.position
-    return p && activity.isAwake(animal.id) && Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)<range
+    if(!p)return false
+    const x=q.x-p.x,y=q.y-p.y,z=q.z-p.z
+    return x*x+y*y+z*z<range*range && activity.isAwake(animal.id)
   }
 
   play(animal:Emitter,activity:Activity,buffer:AudioBuffer,range:number,level=1){
@@ -48,10 +65,10 @@ export class WildlifeAudio {
     source.buffer=buffer
     pan.distanceModel='linear'
     pan.maxDistance=range
-    gain.gain.value=level
+    gain.gain.value=level/mixScale
     const voice={source,pan,gain,activity,range}
     this.place(animal,voice,0)
-    source.connect(pan).connect(gain).connect(this.output)
+    source.connect(pan).connect(gain).connect(this.mix)
     this.voices.set(animal,voice)
     source.onended=()=>this.release(animal,voice,false)
     source.start()
@@ -87,6 +104,7 @@ export class WildlifeAudio {
   dispose(){
     this.disposed=true
     for(const [animal,voice] of this.voices)this.release(animal,voice,true)
+    this.mix.disconnect()
     this.listener=undefined
   }
 }
